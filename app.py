@@ -147,6 +147,9 @@ class User(db.Model):
     )
     audit_logs = db.relationship("AuditLog", back_populates="user", passive_deletes="all")
     notifications = db.relationship("Notification", back_populates="user", passive_deletes="all")
+    created_playbooks = db.relationship("Playbook", back_populates="creator", passive_deletes="all")
+    response_actions = db.relationship("ResponseAction", back_populates="assigned_user", passive_deletes="all")
+    action_history = db.relationship("ActionExecutionHistory", back_populates="actor", passive_deletes="all")
 
 
 class AssetHistory(db.Model):
@@ -204,6 +207,65 @@ class InvestigationNote(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     incident = db.relationship("Incident", back_populates="notes")
     author = db.relationship("User", back_populates="investigation_notes")
+
+
+class Playbook(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    incident_category = db.Column(db.String(100), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    created_by = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    creator = db.relationship("User", back_populates="created_playbooks")
+    actions = db.relationship("ResponseAction", back_populates="playbook", passive_deletes="all", order_by="ResponseAction.step_number")
+    __table_args__ = (db.CheckConstraint("severity IN ('Low','Medium','High','Critical')", name="ck_playbook_severity"),
+                      {"sqlite_autoincrement": True})
+
+
+class ResponseAction(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    playbook_id = db.Column(db.Integer, db.ForeignKey("playbook.id", ondelete="RESTRICT"), nullable=False, index=True)
+    action_description = db.Column(db.Text, nullable=False)
+    step_number = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Pending")
+    assigned_user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    completed_at = db.Column(db.DateTime, nullable=True)
+    playbook = db.relationship("Playbook", back_populates="actions")
+    assigned_user = db.relationship("User", back_populates="response_actions")
+    __table_args__ = (
+        db.UniqueConstraint("playbook_id", "step_number", name="uq_response_action_step"),
+        db.CheckConstraint("step_number > 0", name="ck_response_action_step"),
+        db.CheckConstraint("status IN ('Pending','In Progress','Completed')", name="ck_response_action_status"),
+        db.CheckConstraint("status = 'Pending' OR assigned_user_id IS NOT NULL", name="ck_response_action_assignee"),
+        db.CheckConstraint("(status = 'Completed') = (completed_at IS NOT NULL)", name="ck_response_action_completion"),
+        db.CheckConstraint("completed_at IS NULL OR completed_at >= created_at", name="ck_response_action_dates"),
+        {"sqlite_autoincrement": True},
+    )
+
+
+class ActionExecutionHistory(db.Model):
+    """Immutable snapshots survive deletion of their source Playbook/Action."""
+    id = db.Column(db.Integer, primary_key=True)
+    action_id = db.Column(db.Integer, nullable=False, index=True)
+    playbook_id = db.Column(db.Integer, nullable=False, index=True)
+    event = db.Column(db.String(20), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    changes = db.Column(db.Text, nullable=False)
+    actor = db.relationship("User", back_populates="action_history")
+    __table_args__ = (db.CheckConstraint("event IN ('CREATED','UPDATED','DELETED')", name="ck_action_history_event"),
+                      {"sqlite_autoincrement": True})
+
+
+ACTION_HISTORY_TRIGGERS = tuple(
+    f"CREATE TRIGGER action_history_no_{operation.lower()} BEFORE {operation} ON action_execution_history "
+    "BEGIN SELECT RAISE(ABORT, 'Action execution history is immutable'); END"
+    for operation in ("UPDATE", "DELETE")
+)
+for history_trigger in ACTION_HISTORY_TRIGGERS:
+    event.listen(ActionExecutionHistory.__table__, "after_create", DDL(history_trigger).execute_if(dialect="sqlite"))
 
 
 class Notification(db.Model):
@@ -326,7 +388,8 @@ def audit_rejected_access(response):
     services = {"users": "Users and Identity Management", "roles": "Users and Identity Management",
                 "assets": "Asset Management", "incidents": "Incident Management",
                 "threats": "Threat Intelligence", "logs": "Security Audit Logging", "reports": "Security Reports",
-                "vulnerabilities": "Vulnerability Management", "notifications": "Notification Management"}
+                "vulnerabilities": "Vulnerability Management", "notifications": "Notification Management",
+                "playbooks": "Security Playbooks and Response Automation", "actions": "Security Playbooks and Response Automation"}
     relative = request.path.removeprefix("/Fatima-Bazzoun-Zeina").strip("/").split("/")[0]
     service = services.get(relative)
     failed_login = request.endpoint == "login" and 400 <= response.status_code < 500
@@ -2389,6 +2452,229 @@ def delete_notification(notification_id):
         db.session.rollback()
         return jsonify({"error": "Notification is referenced by another record"}), 409
     return jsonify({"message": "Notification deleted successfully", "notification_id": notification_id}), 200
+
+
+ACTION_STATUSES = ("Pending", "In Progress", "Completed")
+PLAYBOOK_FIELDS = {"name", "description", "incident_category", "severity"}
+ACTION_UPDATE_FIELDS = {"status", "assigned_user_id", "completed_at"}
+
+
+def serialize_response_action(row):
+    return {"id": row.id, "playbook_id": row.playbook_id, "action_description": row.action_description,
+            "step_number": row.step_number, "status": row.status, "assigned_user_id": row.assigned_user_id,
+            "created_at": serialize_user_timestamp(row.created_at), "completed_at": serialize_user_timestamp(row.completed_at)}
+
+
+def serialize_playbook(row, *, with_history=False):
+    result = {"id": row.id, "name": row.name, "description": row.description, "incident_category": row.incident_category,
+              "severity": row.severity, "created_by": row.created_by, "created_at": serialize_user_timestamp(row.created_at),
+              "actions": [serialize_response_action(action) for action in row.actions]}
+    if with_history:
+        rows = db.session.execute(db.select(ActionExecutionHistory).where(ActionExecutionHistory.playbook_id == row.id)
+                                  .order_by(ActionExecutionHistory.id)).scalars()
+        result["action_history"] = [{"id": h.id, "action_id": h.action_id, "playbook_id": h.playbook_id, "event": h.event,
+            "user_id": h.user_id, "timestamp": serialize_user_timestamp(h.timestamp), "changes": json.loads(h.changes)} for h in rows]
+    return result
+
+
+class ExecutionHistoryUnavailable(Exception):
+    pass
+
+
+class ResponsePlaybookService:
+    @staticmethod
+    def lock(playbook_id):
+        if not valid_record_id(playbook_id):
+            return None
+        # Acquire the SQLite writer lock before checking ordering/state. This
+        # leaves the PK unchanged and serializes add/update/delete API writers.
+        result = db.session.execute(db.update(Playbook).where(Playbook.id == playbook_id).values(id=Playbook.id),
+                                    execution_options={"synchronize_session": False})
+        return db.session.get(Playbook, playbook_id) if result.rowcount == 1 else None
+
+    @staticmethod
+    def snapshot(row):
+        snapshot = serialize_response_action(row)
+        assignee = db.session.get(User, row.assigned_user_id) if row.assigned_user_id else None
+        snapshot["assigned_username"] = assignee.username if assignee else None
+        return snapshot
+
+    @staticmethod
+    def record(playbook, row, action, before=None):
+        changes = {"playbook": {"id": playbook.id, "name": playbook.name,
+                    "incident_category": playbook.incident_category, "severity": playbook.severity},
+                   "before": before, "after": None if action == "DELETED" else ResponsePlaybookService.snapshot(row)}
+        try:
+            with db.session.no_autoflush:
+                db.session.execute(ActionExecutionHistory.__table__.insert().values(action_id=row.id, playbook_id=playbook.id,
+                    event=action, user_id=int(get_jwt_identity()), timestamp=datetime.now(timezone.utc),
+                    changes=json.dumps(changes, ensure_ascii=False, sort_keys=True)))
+        except SQLAlchemyError as error:
+            db.session.rollback()
+            raise ExecutionHistoryUnavailable from error
+
+
+@app.errorhandler(ExecutionHistoryUnavailable)
+def execution_history_unavailable(_error):
+    db.session.rollback()
+    app.logger.error("Required action-history persistence failed; transaction rolled back")
+    return jsonify({"error": "Action execution history unavailable; operation was not completed"}), 503
+
+
+@app.route("/Fatima-Bazzoun-Zeina/playbooks", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_playbook():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != PLAYBOOK_FIELDS:
+        return jsonify({"error": "Exactly name, description, incident_category and severity are required"}), 400
+    values = {}
+    for field in PLAYBOOK_FIELDS:
+        if field == "severity":
+            values[field], error = normalize_asset_choice(data[field], THREAT_SEVERITIES, field)
+        else:
+            values[field], error = incident_text(data[field], field, {"name": 200, "incident_category": 100, "description": 10000}[field], multiline=field == "description")
+        if error:
+            return jsonify({"error": error}), 400
+    row = Playbook(**values, created_by=int(get_jwt_identity()))
+    db.session.add(row)
+    try:
+        db.session.flush()
+        commit_audited("PLAYBOOK_CREATED", f"Playbook {row.id} created", "Security Playbooks and Response Automation")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Playbook conflicts with current User records"}), 409
+    return jsonify({"message": "Playbook created successfully", "playbook_id": row.id, "playbook": serialize_playbook(row)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/playbooks", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_playbooks():
+    rows = db.session.execute(db.select(Playbook).order_by(Playbook.id)).scalars()
+    return jsonify([serialize_playbook(row) for row in rows]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/playbooks/<int:playbook_id>", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_playbook(playbook_id):
+    row = db.session.get(Playbook, playbook_id) if valid_record_id(playbook_id) else None
+    if row is None:
+        return jsonify({"error": "Playbook not found"}), 404
+    return jsonify(serialize_playbook(row, with_history=True)), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/playbooks/<int:playbook_id>/actions", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def add_response_action(playbook_id):
+    playbook = ResponsePlaybookService.lock(playbook_id)
+    if playbook is None:
+        return jsonify({"error": "Playbook not found"}), 404
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"action_description", "step_number"}:
+        return jsonify({"error": "Exactly action_description and step_number are required"}), 400
+    description, error = incident_text(data["action_description"], "action_description", 10000, multiline=True)
+    if error or not valid_record_id(data["step_number"]):
+        return jsonify({"error": error or "step_number must be a positive JSON integer"}), 400
+    started = db.session.execute(db.select(func.max(ResponseAction.step_number)).where(
+        ResponseAction.playbook_id == playbook.id, ResponseAction.status != "Pending")).scalar_one()
+    if started is not None and data["step_number"] <= started:
+        return jsonify({"error": "Cannot insert an earlier step before an already started action"}), 409
+    row = ResponseAction(playbook_id=playbook.id, action_description=description, step_number=data["step_number"], status="Pending")
+    db.session.add(row)
+    try:
+        db.session.flush()
+        ResponsePlaybookService.record(playbook, row, "CREATED")
+        commit_audited("RESPONSE_ACTION_CREATED", f"Action {row.id} added to playbook {playbook.id}", "Security Playbooks and Response Automation")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Step number already exists in this playbook or conflicts with stored records"}), 409
+    return jsonify({"message": "Response action added successfully", "action_id": row.id, "action": serialize_response_action(row)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/actions/<int:action_id>/status", methods=["PUT"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def update_response_action(action_id):
+    initial = db.session.get(ResponseAction, action_id) if valid_record_id(action_id) else None
+    if initial is None or ResponsePlaybookService.lock(initial.playbook_id) is None:
+        return jsonify({"error": "Response action not found"}), 404
+    db.session.refresh(initial)
+    row = initial
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data or set(data) - ACTION_UPDATE_FIELDS:
+        return jsonify({"error": "Supply permitted fields: status, assigned_user_id, completed_at"}), 400
+    before = ResponsePlaybookService.snapshot(row)
+    values = {}
+    target = row.status
+    if "status" in data:
+        target, error = normalize_asset_choice(data["status"], ACTION_STATUSES, "status")
+        if error:
+            return jsonify({"error": error}), 400
+        index = ACTION_STATUSES.index(row.status)
+        if index == 2 or target != ACTION_STATUSES[index + 1]:
+            return jsonify({"error": "Invalid transition; required lifecycle: Pending -> In Progress -> Completed"}), 409
+        values["status"] = target
+    assigned_id = data.get("assigned_user_id", row.assigned_user_id)
+    if assigned_id is not None:
+        assignee = db.session.get(User, assigned_id) if valid_record_id(assigned_id) else None
+        if assignee is None or assignee.account_status != "Active" or assignee.role not in (ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST):
+            return jsonify({"error": "Assigned user must be an existing Active Administrator or Analyst"}), 400
+    elif target != "Pending":
+        return jsonify({"error": "An assigned staff user is required before starting an action"}), 400
+    if "assigned_user_id" in data:
+        values["assigned_user_id"] = assigned_id
+    if target == "In Progress" and row.status == "Pending":
+        unfinished = db.session.execute(db.select(ResponseAction.id).where(ResponseAction.playbook_id == row.playbook_id,
+            ResponseAction.step_number < row.step_number, ResponseAction.status != "Completed").limit(1)).first()
+        if unfinished:
+            return jsonify({"error": "Complete all lower-numbered actions before starting this step"}), 409
+    if "completed_at" in data:
+        try:
+            raw = data["completed_at"]
+            if not isinstance(raw, str) or len(raw) > 64 or contains_control_characters(raw) or "T" not in raw:
+                raise ValueError
+            date = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            created = row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at
+            if date.tzinfo is None or target != "Completed" or not created <= date <= datetime.now(timezone.utc):
+                raise ValueError
+            values["completed_at"] = date.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            return jsonify({"error": "completed_at requires Completed status and an ISO timestamp with timezone between action creation and now"}), 400
+    elif target == "Completed" and row.status != "Completed":
+        values["completed_at"] = datetime.now(timezone.utc)
+    if all((serialize_user_timestamp(getattr(row, key)) == serialize_user_timestamp(value) if key == "completed_at"
+            else getattr(row, key) == value) for key, value in values.items()):
+        return jsonify({"error": "No response action changes supplied"}), 400
+    old_assigned_id = row.assigned_user_id
+    try:
+        for field, value in values.items():
+            setattr(row, field, value)
+        db.session.flush()
+        ResponsePlaybookService.record(row.playbook, row, "UPDATED", before)
+        if assigned_id is not None and assigned_id != old_assigned_id:
+            NotificationService.enqueue(assigned_id, "Response action assigned", f"Action {row.id} in playbook {row.playbook_id} was assigned to you.",
+                                        "System Notification", row.playbook.severity)
+        commit_audited("RESPONSE_ACTION_UPDATED", f"Action {row.id} updated in playbook {row.playbook_id}", "Security Playbooks and Response Automation")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Response action update conflicts with stored records"}), 409
+    return jsonify({"message": "Response action updated successfully", "action_id": row.id, "action": serialize_response_action(row)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/playbooks/<int:playbook_id>", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_playbook(playbook_id):
+    row = ResponsePlaybookService.lock(playbook_id)
+    if row is None:
+        return jsonify({"error": "Playbook not found"}), 404
+    try:
+        for action in row.actions:
+            ResponsePlaybookService.record(row, action, "DELETED", ResponsePlaybookService.snapshot(action))
+        db.session.execute(db.delete(ResponseAction).where(ResponseAction.playbook_id == row.id), execution_options={"synchronize_session": False})
+        db.session.execute(db.delete(Playbook).where(Playbook.id == row.id), execution_options={"synchronize_session": False})
+        commit_audited("PLAYBOOK_DELETED", f"Playbook {playbook_id} deleted; execution history retained", "Security Playbooks and Response Automation")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Playbook/action is referenced by another record; nothing was deleted"}), 409
+    return jsonify({"message": "Playbook deleted successfully; execution history retained", "playbook_id": playbook_id}), 200
 
 
 def generate_security_report(kind):

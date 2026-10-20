@@ -193,8 +193,9 @@ login and missing-authentication evidence already belong to the User section.
 
 ## Outstanding assignment dependencies
 
-Incident/Vulnerability services must add their affected-asset references and
-agreed API validation when their owners implement those services.
+Service 3 now implements Incident.asset_id -> Asset.id with restrictive
+deletion and validates affected assets on Incident creation. Vulnerability
+references and independent-service API integration remain pending their owner.
 Automatic action/permission-violation delivery to Security Audit Logging
 Service 5 is pending an agreed endpoint/authentication/retry/retention contract.
 History is not a substitute for that integration.

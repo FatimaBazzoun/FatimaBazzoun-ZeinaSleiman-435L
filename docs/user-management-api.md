@@ -130,9 +130,10 @@ references (409). Other foreign-key violations roll back with 409. There is no
 cascade to assets, history, or unrelated records.
 
 Soft deletion would change existing authentication, uniqueness, and retrieval
-semantics, so it is not introduced here. Future service owners must define and
-test restrictive references or explicit retention policies for incidents,
-logs, notifications, and response actions.
+semantics, so it is not introduced here. Service 3 now adds restrictive Incident
+reporter/assignee and InvestigationNote author references; deletion rolls back
+with 409 while they exist. Logs, notifications and response-action retention
+remain dependencies for their service owners.
 
 ## Response codes
 

@@ -103,6 +103,7 @@ class Asset(db.Model):
     owner_user = db.relationship(
         "User", foreign_keys=[owner_id], back_populates="owned_assets"
     )
+    incidents = db.relationship("Incident", back_populates="asset", passive_deletes="all")
 
 
 # User database table
@@ -129,6 +130,17 @@ class User(db.Model):
         back_populates="owner_user",
         passive_deletes=True,
     )
+    reported_incidents = db.relationship(
+        "Incident", foreign_keys="Incident.reporter_id", back_populates="reporter",
+        passive_deletes="all",
+    )
+    assigned_incidents = db.relationship(
+        "Incident", foreign_keys="Incident.assigned_analyst_id", back_populates="assigned_analyst",
+        passive_deletes="all",
+    )
+    investigation_notes = db.relationship(
+        "InvestigationNote", back_populates="author", passive_deletes="all",
+    )
 
 
 class AssetHistory(db.Model):
@@ -152,6 +164,40 @@ class AssetHistory(db.Model):
     __table_args__ = (
         db.Index("ix_asset_history_asset_id_timestamp", "asset_id", "timestamp"),
     )
+
+
+class Incident(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(100), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    reporter_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False, index=True)
+    asset_id = db.Column(db.Integer, db.ForeignKey("asset.id", ondelete="RESTRICT"), nullable=False, index=True)
+    assigned_analyst_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=True, index=True)
+    status = db.Column(db.String(30), nullable=False, default="Open")
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    resolved_at = db.Column(db.DateTime, nullable=True)
+    reporter = db.relationship("User", foreign_keys=[reporter_id], back_populates="reported_incidents")
+    assigned_analyst = db.relationship("User", foreign_keys=[assigned_analyst_id], back_populates="assigned_incidents")
+    asset = db.relationship("Asset", back_populates="incidents")
+    notes = db.relationship("InvestigationNote", back_populates="incident", passive_deletes="all",
+                            order_by="(InvestigationNote.created_at, InvestigationNote.id)")
+    __table_args__ = (
+        db.CheckConstraint("severity IN ('Low','Medium','High','Critical')", name="ck_incident_severity"),
+        db.CheckConstraint("status IN ('Open','Under Investigation','Mitigated','Resolved','Closed')", name="ck_incident_status"),
+    )
+
+
+class InvestigationNote(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    incident_id = db.Column(db.Integer, db.ForeignKey("incident.id", ondelete="RESTRICT"), nullable=False, index=True)
+    # The assignment calls this Analyst ID; an authorized administrator can also author a note.
+    analyst_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False, index=True)
+    content = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    incident = db.relationship("Incident", back_populates="notes")
+    author = db.relationship("User", back_populates="investigation_notes")
 
 
 def account_token_binding(user):
@@ -180,9 +226,12 @@ def verify_account_binding(_header, payload):
     if binding is None:
         return True
     try:
-        user = db.session.get(User, int(payload.get("sub")))
+        user_id = int(payload.get("sub"))
     except (TypeError, ValueError):
         return False
+    if not 0 < user_id <= 9223372036854775807:
+        return False
+    user = db.session.get(User, user_id)
     return (user is not None and isinstance(binding, str)
             and re.fullmatch(r"[0-9a-f]{64}", binding) is not None
             and hmac.compare_digest(binding, account_token_binding(user)))
@@ -1307,6 +1356,215 @@ def update_user_role(user_id):
 @require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
 def remove_user_role(user_id):
     return change_user_role(user_id, "remove")
+
+INCIDENT_SEVERITIES = ("Low", "Medium", "High", "Critical")
+INCIDENT_STATUSES = ("Open", "Under Investigation", "Mitigated", "Resolved", "Closed")
+INCIDENT_CREATE_FIELDS = {"title", "description", "category", "severity", "reporter_id", "asset_id"}
+
+
+def require_incident_roles(*roles):
+    def decorator(view):
+        @wraps(view)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            try:
+                user_id = int(get_jwt_identity())
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid user identity"}), 401
+            if not 0 < user_id <= 9223372036854775807:
+                return jsonify({"error": "Invalid user identity"}), 401
+            user = db.session.get(User, user_id)
+            if user is None or user.account_status != "Active":
+                return jsonify({"error": "Invalid or inactive account"}), 401
+            if user.role not in roles:
+                return jsonify({"error": "Forbidden: insufficient permissions"}), 403
+            return view(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def serialize_note(note):
+    return {"id": note.id, "incident_id": note.incident_id, "analyst_id": note.analyst_id,
+            "content": note.content, "created_at": serialize_user_timestamp(note.created_at)}
+
+
+def serialize_incident(incident):
+    return {"id": incident.id, "title": incident.title, "description": incident.description,
+            "category": incident.category, "severity": incident.severity,
+            "reporter_id": incident.reporter_id, "asset_id": incident.asset_id,
+            "assigned_analyst_id": incident.assigned_analyst_id, "status": incident.status,
+            "created_at": serialize_user_timestamp(incident.created_at),
+            "resolved_at": serialize_user_timestamp(incident.resolved_at),
+            "notes": [serialize_note(note) for note in incident.notes]}
+
+
+def incident_text(value, field, limit, *, multiline=False):
+    if not isinstance(value, str) or not value.strip():
+        return None, f"Missing or invalid {field}"
+    if len(value.strip()) > limit:
+        return None, f"{field} too long"
+    if any((ord(c) < 32 and not (multiline and c in "\n\r\t")) or ord(c) == 127 for c in value):
+        return None, f"Invalid {field}"
+    return value.strip(), None
+
+
+def valid_record_id(value):
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 9223372036854775807
+
+
+def incident_access(incident_id):
+    """Authorize the record as well as its endpoint; never embed confidential Asset data."""
+    incident = db.session.get(Incident, incident_id) if valid_record_id(incident_id) else None
+    if incident is None:
+        return None, (jsonify({"error": "Incident not found"}), 404)
+    user = db.session.get(User, int(get_jwt_identity()))
+    if user.role == ROLE_REGULAR_EMPLOYEE and incident.reporter_id != user.id:
+        return None, (jsonify({"error": "Forbidden: users may view only their own reported incidents"}), 403)
+    if user.role == ROLE_SECURITY_ANALYST and incident.assigned_analyst_id != user.id:
+        return None, (jsonify({"error": "Forbidden: incident is not assigned to this analyst"}), 403)
+    return incident, None
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents", methods=["POST"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_REGULAR_EMPLOYEE)
+def create_incident():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required"}), 400
+    missing = sorted(INCIDENT_CREATE_FIELDS - set(data))
+    if missing:
+        return jsonify({"error": "Missing required fields: " + ", ".join(missing)}), 400
+    if set(data) != INCIDENT_CREATE_FIELDS:
+        return jsonify({"error": "Unsupported incident fields"}), 400
+    values = {}
+    for field, limit in (("title", 200), ("description", 10000), ("category", 100)):
+        values[field], error = incident_text(data[field], field, limit, multiline=field == "description")
+        if error:
+            return jsonify({"error": error}), 400
+    values["severity"], error = normalize_asset_choice(data["severity"], INCIDENT_SEVERITIES, "severity")
+    if error:
+        return jsonify({"error": error}), 400
+    for field in ("reporter_id", "asset_id"):
+        if not valid_record_id(data[field]):
+            return jsonify({"error": f"{field} must be a positive integer"}), 400
+        values[field] = data[field]
+    actor = db.session.get(User, int(get_jwt_identity()))
+    if actor.role == ROLE_REGULAR_EMPLOYEE and values["reporter_id"] != actor.id:
+        return jsonify({"error": "Forbidden: users must report as themselves"}), 403
+    reporter = db.session.get(User, values["reporter_id"])
+    if reporter is None or reporter.account_status != "Active":
+        return jsonify({"error": "Reporter must be an existing active user"}), 400
+    if db.session.get(Asset, values["asset_id"]) is None:
+        return jsonify({"error": "Affected asset not found"}), 400
+    incident = Incident(**values, status="Open")
+    db.session.add(incident)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Incident conflicts with current User or Asset records"}), 409
+    return jsonify({"message": "Incident created successfully", "incident_id": incident.id,
+                    "incident": serialize_incident(incident)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents", methods=["GET"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_incidents():
+    incidents = db.session.execute(db.select(Incident).order_by(Incident.id)).scalars().all()
+    return jsonify([serialize_incident(incident) for incident in incidents]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents/<int:incident_id>", methods=["GET"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR, ROLE_REGULAR_EMPLOYEE)
+def get_incident(incident_id):
+    incident, error = incident_access(incident_id)
+    return error if error is not None else (jsonify(serialize_incident(incident)), 200)
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents/<int:incident_id>/assign", methods=["PUT"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR)
+def assign_incident(incident_id):
+    incident, error = incident_access(incident_id)
+    if error is not None:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"analyst_id"} or not valid_record_id(data["analyst_id"]):
+        return jsonify({"error": "Exactly one positive integer analyst_id is required"}), 400
+    analyst = db.session.get(User, data["analyst_id"])
+    if analyst is None or analyst.role != ROLE_SECURITY_ANALYST or analyst.account_status != "Active":
+        return jsonify({"error": "Assigned user must be an active Security Analyst"}), 400
+    if incident.assigned_analyst_id == analyst.id:
+        return jsonify({"error": "Incident is already assigned to this analyst"}), 409
+    incident.assigned_analyst_id = analyst.id
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Assignment conflicts with current User records"}), 409
+    # Automatic audit delivery awaits the owning Service 5 contract; do not fabricate a log.
+    return jsonify({"message": "Incident assigned successfully", "incident_id": incident.id,
+                    "incident": serialize_incident(incident)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents/<int:incident_id>/status", methods=["PUT"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def update_incident_status(incident_id):
+    incident, error = incident_access(incident_id)
+    if error is not None:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"status"}:
+        return jsonify({"error": "Exactly one JSON status field is required"}), 400
+    status, error = normalize_asset_choice(data["status"], INCIDENT_STATUSES, "status")
+    if error:
+        return jsonify({"error": error}), 400
+    previous = incident.status
+    index = INCIDENT_STATUSES.index(previous)
+    if index == len(INCIDENT_STATUSES) - 1 or status != INCIDENT_STATUSES[index + 1]:
+        return jsonify({"error": "Invalid transition; required lifecycle: Open -> Under Investigation -> Mitigated -> Resolved -> Closed"}), 409
+    changes = {"status": status}
+    if status == "Resolved":
+        changes["resolved_at"] = datetime.now(timezone.utc)
+    statement = db.update(Incident).where(Incident.id == incident.id, Incident.status == previous)
+    actor = db.session.get(User, int(get_jwt_identity()))
+    if actor.role == ROLE_SECURITY_ANALYST:
+        statement = statement.where(Incident.assigned_analyst_id == actor.id)
+    try:
+        result = db.session.execute(statement.values(**changes), execution_options={"synchronize_session": False})
+        if result.rowcount != 1:
+            db.session.rollback()
+            return jsonify({"error": "Incident status or assignment changed; retrieve it and retry"}), 409
+        db.session.commit()
+        db.session.refresh(incident)
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Incident status conflicts with current records"}), 409
+    return jsonify({"message": "Incident status updated successfully", "incident_id": incident.id,
+                    "incident": serialize_incident(incident)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/incidents/<int:incident_id>/notes", methods=["POST"])
+@require_incident_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def add_incident_note(incident_id):
+    incident, error = incident_access(incident_id)
+    if error is not None:
+        return error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != {"content"}:
+        return jsonify({"error": "Exactly one JSON content field is required"}), 400
+    content, error = incident_text(data["content"], "content", 10000, multiline=True)
+    if error:
+        return jsonify({"error": error}), 400
+    note = InvestigationNote(incident_id=incident.id, analyst_id=int(get_jwt_identity()), content=content)
+    db.session.add(note)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Investigation note conflicts with current Incident or User records"}), 409
+    return jsonify({"message": "Investigation note added successfully", "incident_id": incident.id,
+                    "note": serialize_note(note), "incident": serialize_incident(incident)}), 201
+
 
 # Start database and server
 if __name__ == "__main__":

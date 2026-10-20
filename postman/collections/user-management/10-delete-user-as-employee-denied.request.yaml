@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 4 — Employee deletion attempt is denied'
+method: DELETE
+url: '{{base_url}}{{api_prefix}}/users/{{deletable_user_id}}'
+order: 10000
+headers:
+  - key: Authorization
+    value: 'Bearer {{employee_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Employee deletion attempt returns 403", function () {
+        pm.response.to.have.status(403);
+      });

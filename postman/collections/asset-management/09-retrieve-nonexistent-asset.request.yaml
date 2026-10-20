@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 5 — Retrieve nonexistent asset'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{nonexistent_asset_id}}'
+order: 9000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Unknown asset returns 404", function () {
+        pm.response.to.have.status(404);
+      });

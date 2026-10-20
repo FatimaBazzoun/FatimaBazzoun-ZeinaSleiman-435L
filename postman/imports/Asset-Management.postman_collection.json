@@ -1,0 +1,397 @@
+{
+  "info": {
+    "_postman_id": "f147c163-9280-483a-9840-0e145f6b3e75",
+    "name": "EECE 435L Sprint 1 - Asset Management",
+    "description": "Postman Desktop import collection for the implemented Asset Management APIs. Select the paired local example environment, configure only local role credentials, and run folders in order. It creates uniquely named disposable assets and deletes only the secondary disposable asset. All evidence requests use Fatima Bazzoun Zeina's required route prefix. Assertions reflect the current source contract and isolated automated tests; this collection has not been executed against the live database by this workflow.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "api_prefix", "value": "/Fatima-Bazzoun-Zeina", "type": "string"}
+  ],
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "00 - Setup role tokens and disposable data",
+      "description": "Run this folder in order. Administrator, analyst, and auditor credentials belong only in the selected local environment. A Regular Employee is created as disposable test data for denial checks.",
+      "item": [
+        {
+          "name": "Login administrator",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Obtains an active Security Administrator JWT without saving a credential in this export."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.role).to.eql('Security Administrator');", "pm.environment.set('admin_token', body.access_token);"]}}]
+        },
+        {
+          "name": "Login analyst",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Obtains an active Security Analyst JWT for permitted read/search checks."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.role).to.eql('Security Analyst');", "pm.environment.set('analyst_token', body.access_token);"]}}]
+        },
+        {
+          "name": "Login auditor",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Obtains an active Auditor JWT for permitted read-only checks."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.role).to.eql('Auditor');", "pm.environment.set('auditor_token', body.access_token);"]}}]
+        },
+        {
+          "name": "Register disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"full_name\": \"Asset Postman Employee\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Creates a fresh ordinary employee for asset authorization-denial tests."
+          },
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["const suffix = Date.now().toString();", "pm.environment.set('employee_username', `asset_employee_${suffix}`);", "pm.environment.set('employee_email', `asset.employee.${suffix}@example.test`);", "pm.environment.set('employee_password', `Postman-${suffix}-Aa1`);"]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 201 Created', () => pm.response.to.have.status(201));", "pm.environment.set('employee_user_id', String(pm.response.json().user_id));"]}}
+          ]
+        },
+        {
+          "name": "Login disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Captures employee_token for requests that must return 403."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.role).to.eql('Regular Employee/User');", "pm.environment.set('employee_token', body.access_token);"]}}]
+        },
+        {
+          "name": "Resolve administrator owner relationship",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{admin_username}}",
+            "description": "Uses the implemented User API to obtain a real owner_id and matching owner name before creating assets."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const owner = pm.response.json().user;", "pm.expect(owner.id).to.be.a('number');", "pm.environment.set('owner_id', String(owner.id));", "pm.environment.set('owner_name', owner.full_name);"]}}]
+        },
+        {
+          "name": "Create primary disposable asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{primary_asset_name}}\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"{{primary_asset_ip}}\",\n  \"operating_system\": \"Ubuntu 24.04\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{owner_id}},\n  \"location\": \"Test Data Center A\",\n  \"criticality\": \"High\",\n  \"status\": \"Active\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Administrator-only primary asset creation with optional operating_system/location and a verified User ownership relationship."
+          },
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["const suffix = Date.now().toString();", "pm.environment.set('asset_suffix', suffix);", "pm.environment.set('primary_asset_name', `EECE435 Primary Asset ${suffix}`);", "pm.environment.set('primary_asset_ip', '198.51.100.80');"]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 201 Created', () => pm.response.to.have.status(201));", "const body = pm.response.json();", "pm.expect(body.asset_id).to.be.a('number');", "pm.expect(body.asset.owner_id).to.eql(Number(pm.environment.get('owner_id')));", "pm.expect(body.asset.operating_system).to.eql('Ubuntu 24.04');", "pm.environment.set('asset_id', String(body.asset_id));"]}}
+          ]
+        },
+        {
+          "name": "Create secondary disposable asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secondary_asset_name}}\",\n  \"asset_type\": \"Database\",\n  \"ip_address\": \"{{secondary_asset_ip}}\",\n  \"operating_system\": \"PostgreSQL 16\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{owner_id}},\n  \"location\": \"Test Data Center B\",\n  \"criticality\": \"Medium\",\n  \"status\": \"Active\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Second disposable asset used for the successful deletion and retained-history proof."
+          },
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["const suffix = pm.environment.get('asset_suffix') || Date.now().toString();", "pm.environment.set('secondary_asset_name', `EECE435 Secondary Asset ${suffix}`);", "pm.environment.set('secondary_asset_ip', '198.51.100.81');"]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 201 Created', () => pm.response.to.have.status(201));", "pm.environment.set('secondary_asset_id', String(pm.response.json().asset_id));"]}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create validation and authorization",
+      "item": [
+        {
+          "name": "Missing required fields are rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Incomplete Asset\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Shows required-field validation before a record is inserted."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.include('Missing required fields');"]}}]
+        },
+        {
+          "name": "Invalid asset type is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Invalid Type Asset\",\n  \"asset_type\": \"Router\",\n  \"ip_address\": \"198.51.100.90\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"criticality\": \"High\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Only Server, Workstation, Database, Application, Network Device, and Cloud Resource are supported."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid asset_type');"]}}]
+        },
+        {
+          "name": "Invalid IP address is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Invalid IP Asset\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"not-an-ip\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"criticality\": \"High\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Exercises Python IP-address validation."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid IP address');"]}}]
+        },
+        {
+          "name": "Invalid criticality is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Invalid Criticality Asset\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"198.51.100.91\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"criticality\": \"Urgent\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Only Low, Medium, High, and Critical are accepted."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid criticality');"]}}]
+        },
+        {
+          "name": "Invalid status is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Invalid Status Asset\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"198.51.100.92\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"{{owner_name}}\",\n  \"criticality\": \"High\",\n  \"status\": \"Retired\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Only Active, Inactive, and Under Maintenance are accepted."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid status');"]}}]
+        },
+        {
+          "name": "Unverified owner relationship is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Unknown Owner Asset\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"198.51.100.93\",\n  \"department\": \"Postman Asset Test\",\n  \"owner\": \"Unknown User\",\n  \"owner_id\": 999999,\n  \"criticality\": \"High\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Demonstrates safe handling of an invalid foreign-key owner reference."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Owner user not found');"]}}]
+        }
+      ]
+    },
+    {
+      "name": "02 - Retrieve, update, history, and search",
+      "item": [
+        {
+          "name": "Retrieve primary asset before update",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}",
+            "description": "Capture the before state before running the update request."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().status).to.eql('Active');"]}}]
+        },
+        {
+          "name": "Administrator updates primary asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"department\": \"Postman Updated Department\",\n  \"operating_system\": \"Ubuntu 24.04 LTS\",\n  \"location\": \"Test Data Center Updated\",\n  \"criticality\": \"Critical\",\n  \"status\": \"Under Maintenance\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}",
+            "description": "Authorized update covers permitted fields and records before/after changes in asset history."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const asset = pm.response.json().asset;", "pm.expect(asset.criticality).to.eql('Critical');", "pm.expect(asset.status).to.eql('Under Maintenance');", "pm.expect(asset.location).to.eql('Test Data Center Updated');"]}}]
+        },
+        {
+          "name": "Invalid update status is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"status\": \"Retired\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}",
+            "description": "Shows that update validation matches creation validation."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid status');"]}}]
+        },
+        {
+          "name": "View primary asset history",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}/history",
+            "description": "Additional administrator-only history API, showing creation and update events with actor, timestamp, and changes."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const history = pm.response.json().history;", "pm.expect(history.map(entry => entry.action)).to.include('created');", "pm.expect(history.map(entry => entry.action)).to.include('updated');"]}}]
+        },
+        {
+          "name": "Retrieve all assets as auditor",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Auditor read-only all-assets response includes complete asset fields, criticality, and status."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const assets = pm.response.json();", "pm.expect(assets).to.be.an('array');", "pm.expect(assets.some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        },
+        {
+          "name": "Analyst retrieves specific asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}",
+            "description": "Security Analyst is permitted to retrieve a specific related asset."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().id).to.eql(Number(pm.environment.get('asset_id')));"]}}]
+        },
+        {
+          "name": "Nonexistent asset returns 404",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{nonexistent_asset_id}}",
+            "description": "Demonstrates the asset missing-resource response."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('Asset not found');"]}}]
+        },
+        {
+          "name": "Search by name",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/search?name={{primary_asset_name}}",
+            "description": "Required name-search evidence."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        },
+        {
+          "name": "Search by type",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/search?asset_type=Server",
+            "description": "Required type-search evidence using an Analyst token."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        },
+        {
+          "name": "Search by IP address",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/search?ip_address={{primary_asset_ip}}",
+            "description": "Required IP-search evidence using an Auditor token."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        },
+        {
+          "name": "Search by department",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/search?department=Postman%20Updated%20Department",
+            "description": "Required department-search evidence after the update."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        },
+        {
+          "name": "Search by criticality",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/search?criticality=Critical",
+            "description": "Required criticality-search evidence after the update."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().some(asset => asset.id === Number(pm.environment.get('asset_id')))).to.eql(true);"]}}]
+        }
+      ]
+    },
+    {
+      "name": "03 - Authorization, deletion, and retained history",
+      "item": [
+        {
+          "name": "Employee cannot retrieve asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}",
+            "description": "Regular Employee/User has no Asset Management access."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        },
+        {
+          "name": "Missing JWT is rejected for all-assets request",
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets",
+            "description": "Demonstrates required 401 authentication enforcement."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().error).to.eql('Authentication required');"]}}]
+        },
+        {
+          "name": "Employee cannot delete secondary asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "DELETE",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{secondary_asset_id}}",
+            "description": "Unauthorized deletion evidence. The secondary asset remains for the successful administrator deletion next."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        },
+        {
+          "name": "Administrator deletes secondary disposable asset",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "DELETE",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{secondary_asset_id}}",
+            "description": "Authorized deletion of only the disposable secondary asset. Existing project assets are not targeted."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().asset_id).to.eql(Number(pm.environment.get('secondary_asset_id')));"]}}]
+        },
+        {
+          "name": "View deleted asset history",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{secondary_asset_id}}/history",
+            "description": "Verifies the retained immutable history after the secondary asset record has been deleted."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const history = pm.response.json().history;", "pm.expect(history.map(entry => entry.action)).to.include('created');", "pm.expect(history.map(entry => entry.action)).to.include('deleted');"]}}]
+        },
+        {
+          "name": "Auditor cannot view asset history",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/assets/{{asset_id}}/history",
+            "description": "The extra history API is administrator-only."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        }
+      ]
+    }
+  ]
+}

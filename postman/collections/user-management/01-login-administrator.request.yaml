@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Login — administrator'
+method: POST
+url: '{{base_url}}{{api_prefix}}/users/login'
+order: 1000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "{{admin_username}}",
+      "password": "{{admin_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Administrator login returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.environment.set("admin_token", pm.response.json().access_token);

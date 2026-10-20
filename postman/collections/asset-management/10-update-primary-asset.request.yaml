@@ -1,0 +1,25 @@
+$kind: http-request
+name: 'API 2 — Update primary asset'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/assets/{{asset_id}}'
+order: 10000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "location": "Data Center A Rack 4",
+      "criticality": "Critical",
+      "status": "Under Maintenance"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Asset update returns 200", function () {
+        pm.response.to.have.status(200);
+      });

@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'History — View primary asset changes'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{asset_id}}/history'
+order: 11000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Asset history returns 200", function () {
+        pm.response.to.have.status(200);
+      });

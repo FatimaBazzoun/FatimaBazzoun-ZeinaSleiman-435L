@@ -1,0 +1,20 @@
+$kind: http-request
+name: 'API 5 — Administrator retrieves all users'
+method: GET
+url: '{{base_url}}{{api_prefix}}/users'
+order: 11000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Administrator list returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("No listed user exposes a password hash", function () {
+        pm.response.json().users.forEach(function (user) {
+          pm.expect(user).not.to.have.property("password_hash");
+        });
+      });

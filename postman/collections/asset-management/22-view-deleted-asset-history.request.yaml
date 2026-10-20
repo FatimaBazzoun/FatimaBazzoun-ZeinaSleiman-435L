@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'History — Deleted asset history remains available'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{secondary_asset_id}}/history'
+order: 22000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Deleted asset history returns 200", function () {
+        pm.response.to.have.status(200);
+      });

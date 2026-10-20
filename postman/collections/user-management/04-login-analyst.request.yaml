@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Login — security analyst'
+method: POST
+url: '{{base_url}}{{api_prefix}}/users/login'
+order: 3500
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "{{analyst_username}}",
+      "password": "{{analyst_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Analyst login returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.environment.set("analyst_token", pm.response.json().access_token);

@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 6 — Analyst user lookup is denied'
+method: GET
+url: '{{base_url}}{{api_prefix}}/users/{{target_username}}'
+order: 16000
+headers:
+  - key: Authorization
+    value: 'Bearer {{analyst_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Analyst user lookup returns 403", function () {
+        pm.response.to.have.status(403);
+      });

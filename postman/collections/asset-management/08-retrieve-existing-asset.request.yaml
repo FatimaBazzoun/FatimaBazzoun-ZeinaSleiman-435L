@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 5 — Retrieve existing asset'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{asset_id}}'
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Existing asset returns 200", function () {
+        pm.response.to.have.status(200);
+      });

@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'API 3 — Duplicate email is rejected'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/users/{{target_user_id}}'
+order: 7000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{duplicate_email}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Duplicate email returns 409", function () {
+        pm.response.to.have.status(409);
+      });

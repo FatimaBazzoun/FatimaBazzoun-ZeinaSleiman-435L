@@ -1,0 +1,112 @@
+name: User Management Local Example
+values:
+  - key: base_url
+    value: 'http://127.0.0.1:5000'
+    enabled: true
+    type: default
+    description: Local Flask server base URL.
+  - key: api_prefix
+    value: '/Fatima-Bazzoun-Zeina'
+    enabled: true
+    type: default
+    description: Required route prefix.
+  - key: admin_username
+    value: ''
+    enabled: false
+    type: default
+    description: Existing active Security Administrator username.
+  - key: admin_password
+    value: ''
+    enabled: false
+    type: secret
+    description: Administrator password; keep local only.
+  - key: employee_username
+    value: ''
+    enabled: false
+    type: default
+    description: Existing active Regular Employee/User username.
+  - key: employee_password
+    value: ''
+    enabled: false
+    type: secret
+    description: Regular employee password; keep local only.
+  - key: auditor_username
+    value: ''
+    enabled: false
+    type: default
+    description: Existing active Auditor username.
+  - key: auditor_password
+    value: ''
+    enabled: false
+    type: secret
+    description: Auditor password; keep local only.
+  - key: analyst_username
+    value: ''
+    enabled: false
+    type: default
+    description: Existing active Security Analyst username.
+  - key: analyst_password
+    value: ''
+    enabled: false
+    type: secret
+    description: Security Analyst password; keep local only.
+  - key: admin_token
+    value: ''
+    enabled: false
+    type: secret
+    description: Set by the administrator login request for the local session.
+  - key: employee_token
+    value: ''
+    enabled: false
+    type: secret
+    description: Set by the employee login request for the local session.
+  - key: auditor_token
+    value: ''
+    enabled: false
+    type: secret
+    description: Set by the auditor login request for the local session.
+  - key: analyst_token
+    value: ''
+    enabled: false
+    type: secret
+    description: Set by the analyst login request for the local session.
+  - key: employee_user_id
+    value: ''
+    enabled: false
+    type: default
+    description: Numeric ID of the employee account used for the own-profile test.
+  - key: target_user_id
+    value: ''
+    enabled: false
+    type: default
+    description: Numeric ID of a disposable regular-user account for admin update tests.
+  - key: target_username
+    value: ''
+    enabled: false
+    type: default
+    description: Username belonging to target_user_id.
+  - key: other_user_id
+    value: ''
+    enabled: false
+    type: default
+    description: Numeric ID of a different disposable regular-user account.
+  - key: deletable_user_id
+    value: ''
+    enabled: false
+    type: default
+    description: Numeric ID of a disposable unreferenced account for deletion testing.
+  - key: unique_update_email
+    value: ''
+    enabled: false
+    type: default
+    description: A unique, temporary email address for the successful update test.
+  - key: duplicate_email
+    value: ''
+    enabled: false
+    type: default
+    description: An email already assigned to another account for the 409 test.
+  - key: nonexistent_username
+    value: 'definitely-not-a-real-user-435l'
+    enabled: true
+    type: default
+    description: A username that must not exist in the local test database.

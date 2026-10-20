@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'API 3 — Employee updates own permitted fields'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/users/{{employee_user_id}}'
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{employee_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "department": "Security Operations"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Employee own update returns 200", function () {
+        pm.response.to.have.status(200);
+      });

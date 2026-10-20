@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'API 3 — Invalid email is rejected'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/users/{{target_user_id}}'
+order: 8000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "not-an-email"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Invalid email returns 400", function () {
+        pm.response.to.have.status(400);
+      });

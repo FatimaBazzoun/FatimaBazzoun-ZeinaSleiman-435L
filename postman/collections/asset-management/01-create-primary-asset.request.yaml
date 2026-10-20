@@ -1,0 +1,33 @@
+$kind: http-request
+name: 'API 1 — Create primary asset'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{primary_asset_name}}",
+      "asset_type": "Server",
+      "ip_address": "{{primary_asset_ip}}",
+      "operating_system": "Ubuntu 24.04",
+      "department": "Security Operations",
+      "owner": "{{owner_name}}",
+      "owner_id": {{owner_id}},
+      "location": "Data Center A",
+      "criticality": "High",
+      "status": "Active"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Asset creation returns 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.environment.set("asset_id", pm.response.json().asset_id);

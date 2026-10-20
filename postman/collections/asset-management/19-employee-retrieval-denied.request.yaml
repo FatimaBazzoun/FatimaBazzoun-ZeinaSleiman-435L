@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Authorization — Employee asset retrieval is denied'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{asset_id}}'
+order: 19000
+headers:
+  - key: Authorization
+    value: 'Bearer {{employee_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Employee asset retrieval returns 403", function () {
+        pm.response.to.have.status(403);
+      });

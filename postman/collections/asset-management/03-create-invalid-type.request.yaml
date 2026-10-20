@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'Validation — Reject invalid asset type'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Invalid Type Asset",
+      "asset_type": "Router",
+      "ip_address": "198.51.100.90",
+      "department": "Security Operations",
+      "owner": "{{owner_name}}",
+      "criticality": "High"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Invalid asset type returns 400", function () {
+        pm.response.to.have.status(400);
+      });

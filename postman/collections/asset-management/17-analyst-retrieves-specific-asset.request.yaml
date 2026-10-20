@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Authorization — Analyst retrieves one asset'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/{{asset_id}}'
+order: 17000
+headers:
+  - key: Authorization
+    value: 'Bearer {{analyst_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Analyst single-asset retrieval returns 200", function () {
+        pm.response.to.have.status(200);
+      });

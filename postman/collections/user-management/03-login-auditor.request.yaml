@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Login — auditor'
+method: POST
+url: '{{base_url}}{{api_prefix}}/users/login'
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "{{auditor_username}}",
+      "password": "{{auditor_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Auditor login returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.environment.set("auditor_token", pm.response.json().access_token);

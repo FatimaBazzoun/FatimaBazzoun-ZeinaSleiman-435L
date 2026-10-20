@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'Validation — Reject invalid criticality'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Invalid Criticality Asset",
+      "asset_type": "Server",
+      "ip_address": "198.51.100.91",
+      "department": "Security Operations",
+      "owner": "{{owner_name}}",
+      "criticality": "Urgent"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Invalid criticality returns 400", function () {
+        pm.response.to.have.status(400);
+      });

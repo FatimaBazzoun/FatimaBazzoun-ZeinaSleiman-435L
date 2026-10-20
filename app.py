@@ -1,14 +1,1047 @@
 
-from flask import Flask, jsonify
+from flask import Flask, request, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from functools import wraps
+from flask_jwt_extended import (
+    JWTManager,
+    create_access_token,
+    get_jwt_identity,
+    jwt_required,
+)
+import ipaddress
+import json
+import os
+from dotenv import load_dotenv
+from werkzeug.security import generate_password_hash, check_password_hash
+import re
+from sqlalchemy import event, func, or_
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from datetime import datetime, timedelta, timezone
 
+@event.listens_for(Engine, "connect")
+def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
+    """Enable SQLite foreign-key checks for every application connection."""
+
+    if dbapi_connection.__class__.__module__.startswith("sqlite3"):
+        dbapi_connection.execute("PRAGMA foreign_keys = ON")
+
+
+load_dotenv()
 app = Flask(__name__)
 
-@app.route("/health", methods=["GET"])
-def health():
-    return jsonify({
-        "message": "Security system is running!",
-        "status": "success"
-    })
+# Database configuration
+app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
+    "SQLALCHEMY_DATABASE_URI", "sqlite:///security.db"
+)
+db = SQLAlchemy(app)
 
+
+
+app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]
+
+# Token expires after 8 hours
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=8)
+
+jwt = JWTManager(app)
+
+
+@jwt.unauthorized_loader
+def missing_jwt_token(_reason):
+    """Return a consistent 401 response when a protected API has no JWT."""
+
+    return jsonify({"error": "Authentication required"}), 401
+
+
+@jwt.invalid_token_loader
+def invalid_jwt_token(_reason):
+    """Return a consistent 401 response for malformed or invalid JWTs."""
+
+    return jsonify({"error": "Invalid authentication token"}), 401
+
+
+@jwt.expired_token_loader
+def expired_jwt_token(_jwt_header, _jwt_payload):
+    """Return a consistent 401 response for expired JWTs."""
+
+    return jsonify({"error": "Authentication token has expired"}), 401
+
+# Asset database table
+class Asset(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    asset_type = db.Column(db.String(50), nullable=False)
+    ip_address = db.Column(db.String(45), nullable=False)
+    operating_system = db.Column(db.String(100), nullable=True)
+    department = db.Column(db.String(100), nullable=False)
+    owner = db.Column(db.String(100), nullable=False)
+    # This column already exists in the preserved SQLite database. Mapping it
+    # here lets User deletion protect owned assets without changing asset APIs.
+    owner_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    location = db.Column(db.String(100), nullable=True)
+    criticality = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(30), default="Active")
+    owner_user = db.relationship(
+        "User", foreign_keys=[owner_id], back_populates="owned_assets"
+    )
+
+
+# User database table
+class User(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(100), nullable=False) #required
+    username = db.Column(db.String(80), unique=True, nullable=False)#required
+    email = db.Column(db.String(120), unique=True, nullable=False)#required
+    password_hash = db.Column(db.String(255), nullable=False)#required
+    department = db.Column(db.String(100), nullable=False)#required
+    role = db.Column(db.String(50), nullable=False)#required
+    account_status = db.Column(db.String(20), default="Active")
+    owned_assets = db.relationship(
+        "Asset",
+        foreign_keys=lambda: [Asset.owner_id],
+        back_populates="owner_user",
+        passive_deletes=True,
+    )
+
+
+class AssetHistory(db.Model):
+    """Immutable Asset Management history retained after an asset is deleted."""
+
+    __tablename__ = "asset_history"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # No foreign key is intentional: history must remain available after an
+    # asset is deleted, and deletion must never cascade into its evidence.
+    asset_id = db.Column(db.Integer, nullable=False)
+    action = db.Column(db.String(20), nullable=False)
+    timestamp = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    user_id = db.Column(db.Integer, nullable=False)
+    changes = db.Column(db.Text, nullable=False)
+
+    __table_args__ = (
+        db.Index("ix_asset_history_asset_id_timestamp", "asset_id", "timestamp"),
+    )
+
+# Check permissions before accessing asset APIs
+def require_asset_roles(*allowed_roles):
+
+    def decorator(func):
+
+        @wraps(func)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+
+            # Identify the logged-in user
+            try:
+                user_id = int(get_jwt_identity())
+            except (TypeError, ValueError):
+                return jsonify({
+                    "error": "Invalid user identity"
+                }), 401
+
+            user = db.session.get(User, user_id)
+
+            # Check account status
+            if user is None or user.account_status != "Active":
+                return jsonify({
+                    "error": "Invalid or inactive account"
+                }), 401
+
+            # Check role permissions
+            if user.role not in allowed_roles:
+                return jsonify({
+                    "error": "Forbidden: insufficient permissions"
+                }), 403
+
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+# Users and Identity Management helpers. Password hashes are deliberately not
+# part of the public serializer used by any User API response.
+ROLE_SECURITY_ADMINISTRATOR = "Security Administrator"
+ROLE_SECURITY_ANALYST = "Security Analyst"
+ROLE_REGULAR_EMPLOYEE = "Regular Employee/User"
+ROLE_AUDITOR = "Auditor"
+USER_PROFILE_FIELDS = {"full_name", "email", "department"}
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def serialize_user(user):
+    """Return a safe User representation without credentials or hash data."""
+
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "username": user.username,
+        "email": user.email,
+        "department": user.department,
+        "role": user.role,
+        "account_status": user.account_status,
+    }
+
+
+def get_active_jwt_user():
+    """Resolve the current active account from an already-verified JWT."""
+
+    try:
+        user_id = int(get_jwt_identity())
+    except (TypeError, ValueError):
+        return None, "Invalid user identity"
+
+    user = db.session.get(User, user_id)
+    if user is None or user.account_status != "Active":
+        return None, "Invalid or inactive account"
+    return user, None
+
+
+def require_user_roles(*allowed_roles):
+    """Require an active account whose role is allowed for a User API."""
+
+    def decorator(view_function):
+        @wraps(view_function)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            user, error = get_active_jwt_user()
+            if error is not None:
+                return jsonify({"error": error}), 401
+            if user.role not in allowed_roles:
+                return jsonify({"error": "Forbidden: insufficient permissions"}), 403
+            return view_function(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def find_user_by_username(username):
+    """Find a user by username without exposing credentials."""
+
+    if not isinstance(username, str) or not username.strip():
+        return None
+    return db.session.execute(
+        db.select(User)
+        .where(func.lower(User.username) == username.strip().casefold())
+        .limit(1)
+    ).scalar_one_or_none()
+
+
+def active_administrator_count():
+    """Count active administrator accounts to avoid removing the final one."""
+
+    return db.session.execute(
+        db.select(func.count())
+        .select_from(User)
+        .where(
+            User.role == ROLE_SECURITY_ADMINISTRATOR,
+            User.account_status == "Active",
+        )
+    ).scalar_one()
+
+
+def owned_asset_count(user_id):
+    """Count assets protected by the existing owner_id foreign key."""
+
+    return db.session.execute(
+        db.select(func.count())
+        .select_from(Asset)
+        .where(Asset.owner_id == user_id)
+    ).scalar_one()
+
+
+ASSET_TYPES = (
+    "Server",
+    "Workstation",
+    "Database",
+    "Application",
+    "Network Device",
+    "Cloud Resource",
+)
+ASSET_CRITICALITIES = ("Low", "Medium", "High", "Critical")
+ASSET_STATUSES = ("Active", "Inactive", "Under Maintenance")
+ASSET_REQUIRED_FIELDS = {
+    "name",
+    "asset_type",
+    "ip_address",
+    "department",
+    "owner",
+    "criticality",
+}
+ASSET_WRITABLE_FIELDS = ASSET_REQUIRED_FIELDS | {
+    "operating_system",
+    "location",
+    "owner_id",
+    "status",
+}
+ASSET_TEXT_LIMITS = {
+    "name": 100,
+    "department": 100,
+    "owner": 100,
+    "operating_system": 100,
+    "location": 100,
+}
+
+
+def serialize_asset(asset):
+    """Return every public Asset field in one consistent JSON shape."""
+
+    return {
+        "id": asset.id,
+        "name": asset.name,
+        "asset_type": asset.asset_type,
+        "ip_address": asset.ip_address,
+        "operating_system": asset.operating_system,
+        "department": asset.department,
+        "owner": asset.owner,
+        "owner_id": asset.owner_id,
+        "location": asset.location,
+        "criticality": asset.criticality,
+        "status": asset.status,
+    }
+
+
+def serialize_asset_history(entry):
+    """Decode the JSON change record while preserving malformed legacy data."""
+
+    try:
+        changes = json.loads(entry.changes)
+    except (TypeError, json.JSONDecodeError):
+        changes = {"raw": entry.changes}
+
+    return {
+        "id": entry.id,
+        "asset_id": entry.asset_id,
+        "action": entry.action,
+        "timestamp": entry.timestamp.isoformat(),
+        "user_id": entry.user_id,
+        "changes": changes,
+    }
+
+
+def normalize_asset_choice(value, allowed_values, field):
+    """Validate a fixed asset value and return its canonical spelling."""
+
+    if not isinstance(value, str) or not value.strip():
+        return None, f"Invalid {field}"
+
+    normalized_values = {item.casefold(): item for item in allowed_values}
+    normalized = normalized_values.get(value.strip().casefold())
+    if normalized is None:
+        return None, f"Invalid {field}"
+    return normalized, None
+
+
+def normalize_asset_text(value, field, *, optional=False):
+    """Validate string fields without silently converting invalid values."""
+
+    if optional and value is None:
+        return None, None
+    if not isinstance(value, str) or not value.strip():
+        return None, f"Invalid {field}"
+
+    cleaned_value = value.strip()
+    if len(cleaned_value) > ASSET_TEXT_LIMITS[field]:
+        return None, f"{field} too long"
+    return cleaned_value, None
+
+
+def find_unique_owner_from_text(owner_text):
+    """Use a user relationship only when the legacy owner text is unambiguous."""
+
+    identifier = owner_text.casefold()
+    matches = db.session.execute(
+        db.select(User)
+        .where(
+            or_(
+                func.lower(User.full_name) == identifier,
+                func.lower(User.username) == identifier,
+                func.lower(User.email) == identifier,
+            )
+        )
+        .limit(2)
+    ).scalars().all()
+    return matches[0] if len(matches) == 1 else None
+
+
+def resolve_asset_owner(owner_id):
+    """Validate an optional owner_id and resolve it to an existing User."""
+
+    if owner_id is None:
+        return None, None
+    if isinstance(owner_id, bool) or not isinstance(owner_id, int) or owner_id <= 0:
+        return None, "owner_id must be a positive integer or null"
+
+    owner_user = db.session.get(User, owner_id)
+    if owner_user is None:
+        return None, "Owner user not found"
+    return owner_user, None
+
+
+def owner_identifiers(user):
+    """Return accepted textual identifiers for a User referenced by owner_id."""
+
+    return {
+        user.full_name.casefold(),
+        user.username.casefold(),
+        user.email.casefold(),
+    }
+
+
+def validate_asset_payload(data, *, creating):
+    """Validate and normalize Asset create/update input without committing it."""
+
+    if not isinstance(data, dict):
+        return None, "JSON object required"
+
+    if creating:
+        missing_fields = sorted(ASSET_REQUIRED_FIELDS - set(data))
+        if missing_fields:
+            return None, "Missing required fields: " + ", ".join(missing_fields)
+    elif not data:
+        return None, "At least one asset field is required"
+
+    unknown_fields = sorted(set(data) - ASSET_WRITABLE_FIELDS)
+    if unknown_fields:
+        return None, "Unsupported asset fields: " + ", ".join(unknown_fields)
+
+    values = {}
+    for field in ("name", "department", "owner"):
+        if field in data:
+            value, error = normalize_asset_text(data[field], field)
+            if error is not None:
+                return None, error
+            values[field] = value
+
+    for field in ("operating_system", "location"):
+        if field in data:
+            value, error = normalize_asset_text(data[field], field, optional=True)
+            if error is not None:
+                return None, error
+            values[field] = value
+
+    if "asset_type" in data:
+        value, error = normalize_asset_choice(data["asset_type"], ASSET_TYPES, "asset_type")
+        if error is not None:
+            return None, error
+        values["asset_type"] = value
+
+    if "ip_address" in data:
+        if not isinstance(data["ip_address"], str) or not data["ip_address"].strip():
+            return None, "Invalid IP address"
+        try:
+            values["ip_address"] = str(ipaddress.ip_address(data["ip_address"].strip()))
+        except ValueError:
+            return None, "Invalid IP address"
+
+    if "criticality" in data:
+        value, error = normalize_asset_choice(
+            data["criticality"], ASSET_CRITICALITIES, "criticality"
+        )
+        if error is not None:
+            return None, error
+        values["criticality"] = value
+
+    if creating or "status" in data:
+        value, error = normalize_asset_choice(
+            data.get("status", "Active"), ASSET_STATUSES, "status"
+        )
+        if error is not None:
+            return None, error
+        values["status"] = value
+
+    supplied_owner = None
+    if "owner_id" in data:
+        supplied_owner, error = resolve_asset_owner(data["owner_id"])
+        if error is not None:
+            return None, error
+        values["owner_id"] = supplied_owner.id if supplied_owner is not None else None
+
+    if supplied_owner is not None:
+        if "owner" in values and values["owner"].casefold() not in owner_identifiers(supplied_owner):
+            return None, "owner must identify the supplied owner_id"
+        values["owner"] = supplied_owner.full_name
+    elif "owner" in values and "owner_id" not in data:
+        matched_owner = find_unique_owner_from_text(values["owner"])
+        values["owner_id"] = matched_owner.id if matched_owner is not None else None
+
+    return values, None
+
+
+def current_asset_actor_id():
+    """Return the authenticated user ID after the asset RBAC decorator runs."""
+
+    return int(get_jwt_identity())
+
+
+def record_asset_history(asset_id, action, user_id, changes):
+    """Queue an immutable history record in the same transaction as the action."""
+
+    db.session.add(
+        AssetHistory(
+            asset_id=asset_id,
+            action=action,
+            timestamp=datetime.now(timezone.utc),
+            user_id=user_id,
+            changes=json.dumps(changes, sort_keys=True),
+        )
+    )
+
+
+def changed_asset_fields(before, after):
+    """Return a focused before/after diff for asset update history."""
+
+    return {
+        field: {"before": before[field], "after": after[field]}
+        for field in before
+        if before[field] != after[field]
+    }
+
+# API 1: Create an asset
+@app.route("/assets", methods=["POST"])
+@app.route("/Fatima-Bazzoun-Zeina/assets", methods=["POST"])
+@require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_asset():
+    values, error = validate_asset_payload(request.get_json(silent=True), creating=True)
+    if error is not None:
+        return jsonify({"error": error}), 400
+
+    asset = Asset(**values)
+    db.session.add(asset)
+    db.session.flush()
+    record_asset_history(
+        asset.id,
+        "created",
+        current_asset_actor_id(),
+        {"after": serialize_asset(asset)},
+    )
+    db.session.commit()
+
+    return jsonify({
+        "message": "Asset created successfully",
+        "asset_id": asset.id,
+        "asset": serialize_asset(asset),
+    }), 201
+
+
+# API 2: Retrieve all assets
+@app.route("/assets", methods=["GET"])
+@app.route("/Fatima-Bazzoun-Zeina/assets", methods=["GET"])
+@require_asset_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_assets():
+    assets = db.session.execute(
+        db.select(Asset).order_by(Asset.id.asc())
+    ).scalars().all()
+    return jsonify([serialize_asset(asset) for asset in assets]), 200
+
+
+# API 3: Retrieve a specific asset by ID
+@app.route("/assets/<int:asset_id>", methods=["GET"])
+@app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>", methods=["GET"])
+@require_asset_roles(
+    ROLE_SECURITY_ADMINISTRATOR,
+    ROLE_SECURITY_ANALYST,
+    ROLE_AUDITOR,
+)
+def get_asset(asset_id):
+    asset = db.session.get(Asset, asset_id)
+    if asset is None:
+        return jsonify({"error": "Asset not found"}), 404
+    return jsonify(serialize_asset(asset)), 200
+
+
+# API 4: Update Asset
+@app.route("/assets/<int:asset_id>", methods=["PUT"])
+@app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>", methods=["PUT"])
+@require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
+def update_asset(asset_id):
+    asset = db.session.get(Asset, asset_id)
+    if asset is None:
+        return jsonify({"error": "Asset not found"}), 404
+
+    values, error = validate_asset_payload(request.get_json(silent=True), creating=False)
+    if error is not None:
+        return jsonify({"error": error}), 400
+
+    before = serialize_asset(asset)
+    for field, value in values.items():
+        setattr(asset, field, value)
+    after = serialize_asset(asset)
+    changes = changed_asset_fields(before, after)
+    if not changes:
+        return jsonify({"error": "No changes detected"}), 400
+
+    record_asset_history(asset.id, "updated", current_asset_actor_id(), changes)
+    db.session.commit()
+    return jsonify({
+        "message": "Asset updated successfully",
+        "asset_id": asset.id,
+        "asset": serialize_asset(asset),
+    }), 200
+
+
+# API 5: Delete Asset
+@app.route("/assets/<int:asset_id>", methods=["DELETE"])
+@app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>", methods=["DELETE"])
+@require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_asset(asset_id):
+    asset = db.session.get(Asset, asset_id)
+    if asset is None:
+        return jsonify({"error": "Asset not found"}), 404
+
+    before = serialize_asset(asset)
+    record_asset_history(
+        asset.id,
+        "deleted",
+        current_asset_actor_id(),
+        {"before": before},
+    )
+    db.session.delete(asset)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Cannot delete asset because related records still exist"
+        }), 409
+
+    return jsonify({
+        "message": "Asset deleted successfully",
+        "asset_id": asset_id,
+    }), 200
+
+
+# API 6: Search Assets
+@app.route("/assets/search", methods=["GET"])
+@app.route("/Fatima-Bazzoun-Zeina/assets/search", methods=["GET"])
+@require_asset_roles(
+    ROLE_SECURITY_ADMINISTRATOR,
+    ROLE_SECURITY_ANALYST,
+    ROLE_AUDITOR,
+)
+def search_assets():
+    allowed_filters = {"name", "asset_type", "ip_address", "department", "criticality"}
+    filters = request.args.to_dict()
+
+    if not filters:
+        return jsonify({"error": "At least one search parameter is required"}), 400
+
+    for key, value in filters.items():
+        if key not in allowed_filters or not isinstance(value, str) or not value.strip():
+            return jsonify({"error": "Invalid search parameter"}), 400
+        filters[key] = value.strip()
+
+    if "criticality" in filters:
+        criticality, error = normalize_asset_choice(
+            filters["criticality"], ASSET_CRITICALITIES, "criticality"
+        )
+        if error is not None:
+            return jsonify({"error": error}), 400
+        filters["criticality"] = criticality
+
+    if "ip_address" in filters:
+        try:
+            filters["ip_address"] = str(ipaddress.ip_address(filters["ip_address"]))
+        except ValueError:
+            return jsonify({"error": "Invalid IP address"}), 400
+
+    query = db.select(Asset)
+    if "name" in filters:
+        query = query.where(Asset.name.ilike(f"%{filters['name']}%"))
+    if "asset_type" in filters:
+        query = query.where(Asset.asset_type.ilike(f"%{filters['asset_type']}%"))
+    if "ip_address" in filters:
+        query = query.where(Asset.ip_address == filters["ip_address"])
+    if "department" in filters:
+        query = query.where(Asset.department.ilike(f"%{filters['department']}%"))
+    if "criticality" in filters:
+        query = query.where(Asset.criticality == filters["criticality"])
+
+    assets = db.session.execute(query.order_by(Asset.id.asc())).scalars().all()
+    return jsonify([serialize_asset(asset) for asset in assets]), 200
+
+
+# Assignment role requirement: administrators can view asset history,
+# including the recorded creation/update/deletion events after deletion.
+@app.route("/assets/<int:asset_id>/history", methods=["GET"])
+@app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>/history", methods=["GET"])
+@require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
+def get_asset_history(asset_id):
+    history = db.session.execute(
+        db.select(AssetHistory)
+        .where(AssetHistory.asset_id == asset_id)
+        .order_by(AssetHistory.timestamp.asc(), AssetHistory.id.asc())
+    ).scalars().all()
+
+    if not history and db.session.get(Asset, asset_id) is None:
+        return jsonify({"error": "Asset not found"}), 404
+
+    return jsonify({
+        "asset_id": asset_id,
+        "history": [serialize_asset_history(entry) for entry in history],
+    }), 200
+
+
+
+# USER LOGIN API
+@app.route("/Fatima-Bazzoun-Zeina/users/login", methods=["POST"])
+def login():
+
+    data = request.get_json(silent=True)
+
+    # 1. Validate JSON request
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required"}), 400
+
+    # 2. Accept either username or email
+    identifier = data.get("username")
+
+    if identifier is None:
+        identifier = data.get("email")
+
+    password = data.get("password")
+
+    # 3. Validate required fields
+    if (
+        not isinstance(identifier, str)
+        or not identifier.strip()
+        or not isinstance(password, str)
+        or not password
+    ):
+        return jsonify({
+            "error": "Username/email and password required"
+        }), 400
+
+    identifier = identifier.strip().lower()
+
+    # 4. Search by username OR email
+    user = db.session.execute(
+        db.select(User).where(
+            or_(
+                func.lower(User.username) == identifier,
+                func.lower(User.email) == identifier
+            )
+        )
+    ).scalar_one_or_none()
+
+    if (
+        user is None
+        or user.account_status != "Active"
+        or not check_password_hash(user.password_hash, password)
+    ):
+        return jsonify({
+            "error": "Invalid credentials"
+        }), 401
+
+    token = create_access_token(identity=str(user.id))
+
+    return jsonify({
+        "message": "Login successful",
+        "access_token": token,
+        "role": user.role
+    }), 200
+
+# API 3: Update User Information
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>", methods=["PUT"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_REGULAR_EMPLOYEE)
+def update_user(user_id):
+    current_user, _error = get_active_jwt_user()
+
+    if (
+        current_user.role == ROLE_REGULAR_EMPLOYEE
+        and current_user.id != user_id
+    ):
+        return jsonify({"error": "Forbidden: users may update only their own profile"}), 403
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return jsonify({"error": "At least one JSON profile field is required"}), 400
+
+    unknown_fields = sorted(set(data) - USER_PROFILE_FIELDS)
+    if unknown_fields:
+        return jsonify({
+            "error": "Only full_name, email, and department can be updated"
+        }), 400
+
+    updates = {}
+    for field, value in data.items():
+        if not isinstance(value, str) or not value.strip():
+            return jsonify({"error": f"Invalid {field}"}), 400
+
+        cleaned_value = value.strip()
+        maximum_length = 120 if field == "email" else 100
+        if len(cleaned_value) > maximum_length:
+            return jsonify({"error": f"{field} too long"}), 400
+
+        if field == "email":
+            cleaned_value = cleaned_value.casefold()
+            if not EMAIL_PATTERN.fullmatch(cleaned_value):
+                return jsonify({"error": "Invalid email"}), 400
+            existing = db.session.execute(
+                db.select(User).where(
+                    func.lower(User.email) == cleaned_value,
+                    User.id != user_id
+                )
+            ).scalar_one_or_none()
+            if existing is not None:
+                return jsonify({"error": "Email already registered"}), 409
+
+        updates[field] = cleaned_value
+
+    if all(getattr(user, field) == value for field, value in updates.items()):
+        return jsonify({"error": "No changes detected"}), 400
+
+    for field, value in updates.items():
+        setattr(user, field, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Email already registered"}), 409
+
+    return jsonify({
+        "message": "User updated successfully",
+        "user": serialize_user(user)
+    }), 200
+
+
+# API 4: Delete User
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_user(user_id):
+    current_user, _error = get_active_jwt_user()
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    if current_user.id == user.id:
+        return jsonify({"error": "Administrators cannot delete their own account"}), 400
+
+    if (
+        user.role == ROLE_SECURITY_ADMINISTRATOR
+        and user.account_status == "Active"
+        and active_administrator_count() <= 1
+    ):
+        return jsonify({
+            "error": "At least one active Security Administrator account must remain"
+        }), 409
+
+    if owned_asset_count(user.id):
+        return jsonify({
+            "error": "Cannot delete user while assets are assigned; reassign owned assets first"
+        }), 409
+
+    db.session.delete(user)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Cannot delete user because related records still exist"
+        }), 409
+
+    return jsonify({
+        "message": "User deleted successfully",
+        "user_id": user_id,
+    }), 200
+
+
+# API 5: Retrieve All Users
+@app.route("/Fatima-Bazzoun-Zeina/users", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_users():
+    users = db.session.execute(
+        db.select(User).order_by(User.id.asc())
+    ).scalars().all()
+    return jsonify({"users": [serialize_user(user) for user in users]}), 200
+
+
+# API 6: Retrieve User By Username
+@app.route("/Fatima-Bazzoun-Zeina/users/<username>", methods=["GET"])
+@require_user_roles(
+    ROLE_SECURITY_ADMINISTRATOR,
+    ROLE_REGULAR_EMPLOYEE,
+    ROLE_AUDITOR,
+)
+def get_user_by_username(username):
+    current_user, _error = get_active_jwt_user()
+    user = find_user_by_username(username)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    if (
+        current_user.role == ROLE_REGULAR_EMPLOYEE
+        and current_user.id != user.id
+    ):
+        return jsonify({"error": "Forbidden: users may view only their own profile"}), 403
+
+    return jsonify({"user": serialize_user(user)}), 200
+
+
+# USER REGISTRATION API
+@app.route("/Fatima-Bazzoun-Zeina/users/register", methods=["POST"])
+@jwt_required(optional=True)
+def register_user():
+
+    data = request.get_json(silent=True)
+
+    # 1. Check that the request contains JSON
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required"}), 400
+
+    # 2. Validate required fields
+    required_fields = [
+        "full_name",
+        "username",
+        "email",
+        "password",
+        "department",
+        "role"
+    ]
+
+    for field in required_fields:
+        if not isinstance(data.get(field), str) or not data[field].strip():
+            return jsonify({
+                "error": f"Missing or invalid field: {field}"
+            }), 400
+
+    # 3. Read user-provided information
+    full_name = data["full_name"].strip()
+    username = data["username"].strip()
+    email = data["email"].strip().lower()
+    password = data["password"]
+    department = data["department"].strip()
+    role = data["role"].strip()
+
+    # 4. Check database field lengths
+    if (
+        len(full_name) > 100
+        or len(username) > 80
+        or len(email) > 120
+        or len(department) > 100
+    ):
+        return jsonify({"error": "Field too long"}), 400
+
+    # 5. Validate email format
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return jsonify({"error": "Invalid email format"}), 400
+
+    # 6. Validate username format
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,80}", username):
+        return jsonify({"error": "Invalid username"}), 400
+
+    # 7. Validate password
+    if len(password) < 8:
+        return jsonify({
+            "error": "Password must be at least 8 characters"
+        }), 400
+
+    # 8. Check allowed roles
+    valid_roles = [
+        "Security Administrator",
+        "Security Analyst",
+        "Regular Employee/User",
+        "Auditor"
+    ]
+
+    if role not in valid_roles:
+        return jsonify({"error": "Invalid role"}), 400
+
+    # Public registration must not grant privileged roles
+    if role != "Regular Employee/User":
+
+        identity = get_jwt_identity()
+
+        if identity is None:
+            return jsonify({
+                "error": "Administrator authorization required"
+            }), 403
+
+        try:
+            admin_id = int(identity)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid identity"}), 403
+
+        admin = db.session.get(User, admin_id)
+
+        if (
+            admin is None
+            or admin.account_status != "Active"
+            or admin.role != "Security Administrator"
+        ):
+            return jsonify({
+                "error": "Administrator authorization required"
+            }), 403
+
+    # 9. Check username uniqueness
+    existing_username = db.session.execute(
+        db.select(User).where(
+            func.lower(User.username) == username.lower()
+        )
+    ).scalar_one_or_none()
+
+    if existing_username:
+        return jsonify({"error": "Username already exists"}), 409
+
+    # Check if email is already used by another account
+    existing_email = db.session.execute(
+        db.select(User).where(
+            func.lower(User.email) == email
+        )
+    ).scalars().first()
+
+    if existing_email is not None:
+        return jsonify({
+            "error": "Email already registered"
+        }), 409
+
+    #  Save user with a hashed password
+    new_user = User(
+        full_name=full_name,
+        username=username,
+        email=email,
+        password_hash=generate_password_hash(password),
+        department=department,
+        role=role,
+        account_status="Active"
+    )
+
+    try:
+        db.session.add(new_user)
+        db.session.commit()
+
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "error": "Username or email already exists"
+        }), 409
+
+    # 12. Return successful response
+    return jsonify({
+        "message": "User registered successfully",
+        "user_id": new_user.id,
+        "username": new_user.username,
+        "email": new_user.email,
+        "role": new_user.role
+    }), 201
+
+# Start database and server
 if __name__ == "__main__":
+    with app.app_context():
+        db.create_all()
+
     app.run(debug=True)

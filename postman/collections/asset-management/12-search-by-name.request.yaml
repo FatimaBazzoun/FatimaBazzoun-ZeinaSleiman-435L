@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 6 — Search assets by name'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/search?name=SOC%20Test'
+order: 12000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Name search returns 200", function () {
+        pm.response.to.have.status(200);
+      });

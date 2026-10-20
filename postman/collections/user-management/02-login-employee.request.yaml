@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Login — regular employee'
+method: POST
+url: '{{base_url}}{{api_prefix}}/users/login'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "{{employee_username}}",
+      "password": "{{employee_password}}"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Employee login returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.environment.set("employee_token", pm.response.json().access_token);

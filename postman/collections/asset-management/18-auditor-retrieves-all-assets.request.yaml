@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'Authorization — Auditor retrieves all assets'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 18000
+headers:
+  - key: Authorization
+    value: 'Bearer {{auditor_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Auditor asset list returns 200", function () {
+        pm.response.to.have.status(200);
+      });

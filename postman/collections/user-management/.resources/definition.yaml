@@ -1,0 +1,13 @@
+$kind: collection
+name: User Management
+description: >-
+  Manual verification requests for the Users and Identity Management service.
+  Configure the paired local example environment with temporary test accounts
+  and never commit actual passwords or tokens.
+variables:
+  - key: base_url
+    value: 'http://127.0.0.1:5000'
+    description: Local Flask server base URL.
+  - key: api_prefix
+    value: '/Fatima-Bazzoun-Zeina'
+    description: Required student route prefix.

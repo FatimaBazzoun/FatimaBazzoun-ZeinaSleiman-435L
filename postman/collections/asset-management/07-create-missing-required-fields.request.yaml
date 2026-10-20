@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'Validation — Reject missing required fields'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 6500
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Incomplete Asset"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Missing required fields returns 400", function () {
+        pm.response.to.have.status(400);
+      });

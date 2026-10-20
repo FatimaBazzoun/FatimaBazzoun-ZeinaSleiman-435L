@@ -1,0 +1,23 @@
+$kind: http-request
+name: 'API 3 — Employee cannot update another user'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/users/{{other_user_id}}'
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{employee_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "department": "Unauthorized Change"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Employee update of another user returns 403", function () {
+        pm.response.to.have.status(403);
+      });

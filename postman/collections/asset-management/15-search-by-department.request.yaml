@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 6 — Search assets by department'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/search?department=Security%20Operations'
+order: 15000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Department search returns 200", function () {
+        pm.response.to.have.status(200);
+      });

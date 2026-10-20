@@ -1,0 +1,577 @@
+{
+  "info": {
+    "_postman_id": "79b4c7b5-4fbb-4878-9925-bbbf81f9cd31",
+    "name": "EECE 435L Sprint 1 - Users and Identity Management",
+    "description": "Postman Desktop import collection for the implemented Users and Identity Management APIs. Select the paired local example environment, fill only local credential values, and run folders in order. The collection uses disposable Regular Employee accounts so it does not overwrite existing users. All routes use Fatima Bazzoun Zeina's required prefix. Assertions describe the implementation currently verified by the isolated automated test suite; this collection itself has not been executed against a live server by this project workflow.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "api_prefix",
+      "value": "/Fatima-Bazzoun-Zeina",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "00 - Setup and authentication",
+      "description": "Run these requests first. Only the administrator, auditor, and analyst credentials must be supplied locally; the employee account is created as disposable test data.",
+      "item": [
+        {
+          "name": "Register disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Postman Disposable Employee\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Creates a fresh disposable Regular Employee/User. Its generated ID and credentials are captured only in the selected local environment."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Date.now().toString();",
+                  "pm.environment.set('employee_username', `postman_employee_${suffix}`);",
+                  "pm.environment.set('employee_email', `postman.employee.${suffix}@example.test`);",
+                  "pm.environment.set('employee_password', `Postman-${suffix}-Aa1`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Response contains a disposable user id', () => pm.expect(body.user_id).to.be.a('number'));",
+                  "pm.expect(body.role).to.eql('Regular Employee/User');",
+                  "pm.environment.set('employee_user_id', String(body.user_id));",
+                  "pm.environment.set('target_user_id', String(body.user_id));",
+                  "pm.environment.set('target_username', body.username);",
+                  "pm.environment.set('target_email', body.email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Authenticates the freshly created employee and captures employee_token for self-service and denial tests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('JWT and employee role are returned', () => { pm.expect(body.access_token).to.be.a('string').and.not.empty; pm.expect(body.role).to.eql('Regular Employee/User'); });",
+                  "pm.environment.set('employee_token', body.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register disposable deletion target",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Postman Deletion Target\",\n  \"username\": \"{{other_username}}\",\n  \"email\": \"{{other_email}}\",\n  \"password\": \"{{other_password}}\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Creates a separate unreferenced disposable user for authorization and successful deletion tests."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Date.now().toString();",
+                  "pm.environment.set('other_username', `postman_delete_${suffix}`);",
+                  "pm.environment.set('other_email', `postman.delete.${suffix}@example.test`);",
+                  "pm.environment.set('other_password', `Postman-${suffix}-Aa1`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.user_id).to.be.a('number');",
+                  "pm.environment.set('other_user_id', String(body.user_id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login administrator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Enter an existing active Security Administrator credential only in the local environment. This request never exports a password or JWT."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Administrator receives a JWT', () => { pm.expect(body.access_token).to.be.a('string').and.not.empty; pm.expect(body.role).to.eql('Security Administrator'); });",
+                  "pm.environment.set('admin_token', body.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login auditor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Captures auditor_token for read-only user API tests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.role).to.eql('Auditor');",
+                  "pm.environment.set('auditor_token', body.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login analyst",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Captures analyst_token for User Management denial tests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.role).to.eql('Security Analyst');",
+                  "pm.environment.set('analyst_token', body.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Failed login with incorrect password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"not-the-local-administrator-password\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Shows rejection of invalid credentials without exposing whether the username exists."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.expect(pm.response.json().error).to.eql('Invalid credentials');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Registration validation",
+      "item": [
+        {
+          "name": "Duplicate username is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Duplicate Username Test\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"duplicate.username.{{$timestamp}}@example.test\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Reuses the disposable employee username and expects the uniqueness check to reject it."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().error).to.eql('Username already exists');"]}}]
+        },
+        {
+          "name": "Invalid email is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Invalid Email Test\",\n  \"username\": \"invalid_email_{{$timestamp}}\",\n  \"email\": \"not-an-email\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Exercises email-format validation."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid email format');"]}}]
+        },
+        {
+          "name": "Missing registration field is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Missing Field Test\",\n  \"username\": \"missing_field_{{$timestamp}}\",\n  \"email\": \"missing.field.{{$timestamp}}@example.test\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "Omits password to demonstrate required-field validation."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.include('Missing or invalid field: password');"]}}]
+        },
+        {
+          "name": "Public privileged registration is forbidden",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Privilege Escalation Test\",\n  \"username\": \"privilege_test_{{$timestamp}}\",\n  \"email\": \"privilege.test.{{$timestamp}}@example.test\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Security Administrator\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/register",
+            "description": "No JWT is supplied. Public registration must not create an administrator account."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.eql('Administrator authorization required');"]}}]
+        }
+      ]
+    },
+    {
+      "name": "02 - Update User Information",
+      "item": [
+        {
+          "name": "Administrator updates disposable employee",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Postman Updated Employee\",\n  \"email\": \"{{unique_update_email}}\",\n  \"department\": \"Security Operations\"\n}"
+            },
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
+            "description": "Authorized administrator updates only the permitted profile fields."
+          },
+          "event": [
+            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["pm.environment.set('unique_update_email', `postman.updated.${Date.now()}@example.test`);"]}},
+            {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.user.email).to.eql(pm.environment.get('unique_update_email'));", "pm.expect(body.user).not.to.have.property('password_hash');"]}}
+          ]
+        },
+        {
+          "name": "Employee updates own department",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"department\": \"Postman Employee Self Service\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
+            "description": "Regular Employee/User is allowed to update only their own permitted profile fields."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.department).to.eql('Postman Employee Self Service');"]}}]
+        },
+        {
+          "name": "Employee cannot update another user",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"department\": \"Unauthorized Change\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
+            "description": "Regular Employee/User must be denied before another account can be changed."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('update only their own profile');"]}}]
+        },
+        {
+          "name": "Duplicate email update is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{other_email}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
+            "description": "Uses the other disposable account's email and expects uniqueness enforcement."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().error).to.eql('Email already registered');"]}}]
+        },
+        {
+          "name": "Invalid email update is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"invalid-email\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
+            "description": "Exercises email validation on the update API."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid email');"]}}]
+        },
+        {
+          "name": "Role change through profile API is rejected",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "PUT",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"role\": \"Security Administrator\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
+            "description": "Confirms that this profile endpoint cannot change roles, usernames, or passwords."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.include('Only full_name, email, and department');"]}}]
+        }
+      ]
+    },
+    {
+      "name": "03 - Retrieve Users and authorization",
+      "item": [
+        {
+          "name": "Administrator retrieves all users",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users",
+            "description": "Authorized full user list; safe objects must not contain password hashes."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.users).to.be.an('array');", "pm.expect(body.users[0]).not.to.have.property('password_hash');"]}}]
+        },
+        {
+          "name": "Auditor retrieves all users",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users",
+            "description": "Auditor has read-only permission to list users."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().users).to.be.an('array');"]}}]
+        },
+        {
+          "name": "Analyst cannot retrieve all users",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users",
+            "description": "Security Analysts have no User Management access."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        },
+        {
+          "name": "Missing JWT is rejected for user list",
+          "request": {
+            "auth": {"type": "noauth"},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users",
+            "description": "Demonstrates the required 401 authentication response."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().error).to.eql('Authentication required');"]}}]
+        },
+        {
+          "name": "Administrator retrieves existing user by username",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
+            "description": "Administrator reads an existing disposable account."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const user = pm.response.json().user;", "pm.expect(user.username).to.eql(pm.environment.get('employee_username'));", "pm.expect(user).not.to.have.property('password_hash');"]}}]
+        },
+        {
+          "name": "Employee retrieves own user by username",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
+            "description": "Regular Employee/User may view only their own account."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.id).to.eql(Number(pm.environment.get('employee_user_id')));"]}}]
+        },
+        {
+          "name": "Employee cannot retrieve administrator account",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{admin_username}}",
+            "description": "Regular Employee/User is denied access to another user's profile."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('view only their own profile');"]}}]
+        },
+        {
+          "name": "Auditor retrieves existing user by username",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
+            "description": "Auditor has read-only access to user details."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.username).to.eql(pm.environment.get('employee_username'));"]}}]
+        },
+        {
+          "name": "Analyst cannot retrieve a user by username",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
+            "description": "Security Analysts have no User Management permissions."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        },
+        {
+          "name": "Nonexistent username returns 404",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "GET",
+            "url": "{{base_url}}{{api_prefix}}/users/{{nonexistent_username}}",
+            "description": "Uses a deliberately unlikely username to demonstrate missing-resource handling."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('User not found');"]}}]
+        }
+      ]
+    },
+    {
+      "name": "04 - Delete User",
+      "item": [
+        {
+          "name": "Employee cannot delete a user",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
+            "method": "DELETE",
+            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
+            "description": "Regular Employee/User deletion attempt. The disposable target remains available for the authorized request below."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
+        },
+        {
+          "name": "Administrator deletes unreferenced disposable user",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "DELETE",
+            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
+            "description": "Authorized deletion of the dedicated disposable account. Do not substitute an account that owns assets."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.user_id).to.eql(Number(pm.environment.get('other_user_id')));"]}}]
+        },
+        {
+          "name": "Deleting missing user returns 404",
+          "request": {
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
+            "method": "DELETE",
+            "url": "{{base_url}}{{api_prefix}}/users/{{nonexistent_user_id}}",
+            "description": "Checks missing-resource handling after authorization."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('User not found');"]}}]
+        }
+      ]
+    },
+    {
+      "name": "05 - Optional account-status test",
+      "description": "Run only after preparing a disposable Inactive or Suspended account outside these APIs. There is no account-status mutation API in the current User Management service.",
+      "item": [
+        {
+          "name": "Inactive or suspended account login is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{inactive_username}}\",\n  \"password\": \"{{inactive_password}}\"\n}"},
+            "url": "{{base_url}}{{api_prefix}}/users/login",
+            "description": "Use only locally configured disposable inactive/suspended credentials; expected response is deliberately the generic Invalid credentials error."
+          },
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().error).to.eql('Invalid credentials');"]}}]
+        }
+      ]
+    }
+  ]
+}

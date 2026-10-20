@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'Validation — Reject invalid IP address'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Invalid IP Asset",
+      "asset_type": "Server",
+      "ip_address": "not-an-ip-address",
+      "department": "Security Operations",
+      "owner": "{{owner_name}}",
+      "criticality": "High"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Invalid IP address returns 400", function () {
+        pm.response.to.have.status(400);
+      });

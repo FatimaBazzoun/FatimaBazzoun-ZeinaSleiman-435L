@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 4 — Administrator deletes disposable user'
+method: DELETE
+url: '{{base_url}}{{api_prefix}}/users/{{deletable_user_id}}'
+order: 9000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Administrator deletion returns 200", function () {
+        pm.response.to.have.status(200);
+      });

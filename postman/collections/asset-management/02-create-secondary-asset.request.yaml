@@ -1,0 +1,33 @@
+$kind: http-request
+name: 'API 1 — Create second disposable asset'
+method: POST
+url: '{{base_url}}/assets'
+order: 2000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{secondary_asset_name}}",
+      "asset_type": "Database",
+      "ip_address": "{{secondary_asset_ip}}",
+      "operating_system": "PostgreSQL 16",
+      "department": "Platform",
+      "owner": "{{owner_name}}",
+      "owner_id": {{owner_id}},
+      "location": "Data Center B",
+      "criticality": "Critical",
+      "status": "Active"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Second asset creation returns 201", function () {
+        pm.response.to.have.status(201);
+      });
+      pm.environment.set("secondary_asset_id", pm.response.json().asset_id);

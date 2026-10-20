@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 5 — Auditor retrieves all users'
+method: GET
+url: '{{base_url}}{{api_prefix}}/users'
+order: 12000
+headers:
+  - key: Authorization
+    value: 'Bearer {{auditor_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Auditor list returns 200", function () {
+        pm.response.to.have.status(200);
+      });

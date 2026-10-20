@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 6 — Search assets by type'
+method: GET
+url: '{{base_url}}{{api_prefix}}/assets/search?asset_type=Database'
+order: 13000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Type search returns 200", function () {
+        pm.response.to.have.status(200);
+      });

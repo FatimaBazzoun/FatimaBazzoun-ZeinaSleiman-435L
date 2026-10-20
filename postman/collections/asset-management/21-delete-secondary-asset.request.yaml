@@ -1,0 +1,15 @@
+$kind: http-request
+name: 'API 3 — Administrator deletes disposable asset'
+method: DELETE
+url: '{{base_url}}{{api_prefix}}/assets/{{secondary_asset_id}}'
+order: 21000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Administrator asset deletion returns 200", function () {
+        pm.response.to.have.status(200);
+      });

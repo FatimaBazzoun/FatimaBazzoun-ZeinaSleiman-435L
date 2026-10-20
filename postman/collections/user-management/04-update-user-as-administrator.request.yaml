@@ -1,0 +1,28 @@
+$kind: http-request
+name: 'API 3 — Administrator updates permitted user fields'
+method: PUT
+url: '{{base_url}}{{api_prefix}}/users/{{target_user_id}}'
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "full_name": "Postman Temporary User",
+      "email": "{{unique_update_email}}",
+      "department": "Security Operations"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Administrator update returns 200", function () {
+        pm.response.to.have.status(200);
+      });
+      pm.test("Response does not expose a password hash", function () {
+        pm.expect(pm.response.json().user).not.to.have.property("password_hash");
+      });

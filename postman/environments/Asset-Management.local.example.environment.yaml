@@ -1,0 +1,77 @@
+name: Asset Management Local Example
+values:
+  - key: base_url
+    value: 'http://127.0.0.1:5000'
+    enabled: true
+    type: default
+    description: Local Flask server base URL.
+  - key: api_prefix
+    value: '/Fatima-Bazzoun-Zeina'
+    enabled: true
+    type: default
+    description: Required student route prefix.
+  - key: admin_token
+    value: ''
+    enabled: false
+    type: secret
+    description: JWT for an active Security Administrator; set locally only.
+  - key: analyst_token
+    value: ''
+    enabled: false
+    type: secret
+    description: JWT for an active Security Analyst; set locally only.
+  - key: auditor_token
+    value: ''
+    enabled: false
+    type: secret
+    description: JWT for an active Auditor; set locally only.
+  - key: employee_token
+    value: ''
+    enabled: false
+    type: secret
+    description: JWT for an active Regular Employee/User; set locally only.
+  - key: owner_id
+    value: ''
+    enabled: false
+    type: default
+    description: Existing User ID to own the temporary assets.
+  - key: owner_name
+    value: ''
+    enabled: false
+    type: default
+    description: Matching full name, username, or email for owner_id.
+  - key: asset_id
+    value: ''
+    enabled: false
+    type: default
+    description: Set by the primary asset-create response script.
+  - key: secondary_asset_id
+    value: ''
+    enabled: false
+    type: default
+    description: Set by the secondary asset-create response script.
+  - key: nonexistent_asset_id
+    value: '999999'
+    enabled: true
+    type: default
+    description: ID that must not exist in the local test database.
+  - key: primary_asset_name
+    value: 'SOC Test Server'
+    enabled: true
+    type: default
+    description: Temporary primary asset name.
+  - key: primary_asset_ip
+    value: '198.51.100.80'
+    enabled: true
+    type: default
+    description: Temporary primary asset IP.
+  - key: secondary_asset_name
+    value: 'SOC Test Database'
+    enabled: true
+    type: default
+    description: Temporary disposable asset name.
+  - key: secondary_asset_ip
+    value: '198.51.100.81'
+    enabled: true
+    type: default
+    description: Temporary disposable asset IP.

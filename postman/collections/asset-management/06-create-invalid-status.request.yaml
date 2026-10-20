@@ -1,0 +1,29 @@
+$kind: http-request
+name: 'Validation — Reject invalid status'
+method: POST
+url: '{{base_url}}{{api_prefix}}/assets'
+order: 6000
+headers:
+  - key: Authorization
+    value: 'Bearer {{admin_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Invalid Status Asset",
+      "asset_type": "Server",
+      "ip_address": "198.51.100.92",
+      "department": "Security Operations",
+      "owner": "{{owner_name}}",
+      "criticality": "High",
+      "status": "Retired"
+    }
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Invalid status returns 400", function () {
+        pm.response.to.have.status(400);
+      });

@@ -27,8 +27,8 @@ def configured_sources(environment):
     base = environment.get("REPORT_SOURCE_BASE_URL", "http://127.0.0.1:5000/Fatima-Bazzoun-Zeina").rstrip("/")
     sources = {name: environment.get("REPORT_" + name.upper() + "_URL", base + path)
                for name, path in SOURCE_PATHS.items()}
-    # Service 7 is not implemented. Never substitute an invented zero-count dataset.
-    sources["vulnerabilities"] = environment.get("REPORT_VULNERABILITIES_URL")
+    # Service 7 now supplies this real API; an explicit empty override still disables it.
+    sources["vulnerabilities"] = environment.get("REPORT_VULNERABILITIES_URL", base + "/vulnerabilities")
     return sources
 
 

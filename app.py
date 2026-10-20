@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import os
+import math
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 import re
@@ -106,6 +107,7 @@ class Asset(db.Model):
         "User", foreign_keys=[owner_id], back_populates="owned_assets"
     )
     incidents = db.relationship("Incident", back_populates="asset", passive_deletes="all")
+    vulnerabilities = db.relationship("Vulnerability", back_populates="asset", passive_deletes="all")
 
 
 # User database table
@@ -203,6 +205,28 @@ class InvestigationNote(db.Model):
     author = db.relationship("User", back_populates="investigation_notes")
 
 
+class Vulnerability(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    cve_identifier = db.Column(db.String(28), nullable=False, index=True)
+    cvss_score = db.Column(db.Float, nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    asset_id = db.Column(db.Integer, db.ForeignKey("asset.id", ondelete="RESTRICT"), nullable=False, index=True)
+    discovery_source = db.Column(db.String(200), nullable=False)
+    status = db.Column(db.String(30), nullable=False, default="Open")
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    resolved_at = db.Column(db.DateTime, nullable=True)
+    asset = db.relationship("Asset", back_populates="vulnerabilities")
+    __table_args__ = (
+        db.CheckConstraint("cvss_score >= 0 AND cvss_score <= 10", name="ck_vulnerability_cvss"),
+        db.CheckConstraint("severity IN ('Low','Medium','High','Critical')", name="ck_vulnerability_severity"),
+        db.CheckConstraint("status IN ('Open','Under Investigation','In Progress','Resolved','Closed')", name="ck_vulnerability_status"),
+        db.CheckConstraint("(status IN ('Resolved','Closed')) = (resolved_at IS NOT NULL)", name="ck_vulnerability_resolution"),
+        db.CheckConstraint("resolved_at IS NULL OR resolved_at >= created_at", name="ck_vulnerability_dates"),
+    )
+
+
 class Threat(db.Model):
     """One canonical indicator per type/value pair; no invented incident linkage."""
 
@@ -279,7 +303,8 @@ def commit_audited(action, description, service):
 def audit_rejected_access(response):
     services = {"users": "Users and Identity Management", "roles": "Users and Identity Management",
                 "assets": "Asset Management", "incidents": "Incident Management",
-                "threats": "Threat Intelligence", "logs": "Security Audit Logging", "reports": "Security Reports"}
+                "threats": "Threat Intelligence", "logs": "Security Audit Logging", "reports": "Security Reports",
+                "vulnerabilities": "Vulnerability Management"}
     relative = request.path.removeprefix("/Fatima-Bazzoun-Zeina").strip("/").split("/")[0]
     service = services.get(relative)
     failed_login = request.endpoint == "login" and 400 <= response.status_code < 500
@@ -1977,6 +2002,185 @@ def delete_log(log_id):
         db.session.rollback()
         return jsonify({"error": "Security log is referenced by another record"}), 409
     return jsonify({"message": "Security log deleted successfully", "log_id": log_id}), 200
+
+
+VULNERABILITY_STATUSES = ("Open", "Under Investigation", "In Progress", "Resolved", "Closed")
+VULNERABILITY_CREATE_FIELDS = {"title", "description", "cve_identifier", "cvss_score", "severity", "asset_id", "discovery_source"}
+VULNERABILITY_UPDATE_FIELDS = {"description", "severity", "status", "cvss_score", "resolved_at"}
+
+
+def serialize_vulnerability(row):
+    return {"id": row.id, "title": row.title, "description": row.description,
+            "cve_identifier": row.cve_identifier, "cvss_score": row.cvss_score, "severity": row.severity,
+            "asset_id": row.asset_id, "discovery_source": row.discovery_source, "status": row.status,
+            "created_at": serialize_user_timestamp(row.created_at), "resolved_at": serialize_user_timestamp(row.resolved_at)}
+
+
+def normalize_cve(value):
+    if (not isinstance(value, str) or contains_control_characters(value)
+            or re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,19}", value.strip().upper()) is None):
+        return None, "Invalid cve_identifier; expected CVE-YYYY followed by 4 to 19 digits"
+    return value.strip().upper(), None
+
+
+def vulnerability_input(data, *, creating):
+    allowed = VULNERABILITY_CREATE_FIELDS if creating else VULNERABILITY_UPDATE_FIELDS
+    if not isinstance(data, dict) or not data:
+        return None, "Non-empty JSON object required"
+    if set(data) - allowed:
+        return None, "Unsupported or read-only vulnerability fields"
+    if creating and allowed - set(data):
+        return None, "Missing required fields: " + ", ".join(sorted(allowed - set(data)))
+    values = {}
+    for field, value in data.items():
+        error = None
+        if field in ("title", "description", "discovery_source"):
+            values[field], error = incident_text(value, field, 10000 if field == "description" else 200,
+                                                 multiline=field == "description")
+        elif field == "cve_identifier":
+            values[field], error = normalize_cve(value)
+        elif field == "cvss_score":
+            if type(value) not in (int, float) or not 0 <= value <= 10 or not math.isfinite(value):
+                return None, "cvss_score must be a finite JSON number from 0 to 10"
+            values[field] = float(value)
+        elif field == "severity":
+            values[field], error = normalize_asset_choice(value, THREAT_SEVERITIES, field)
+        elif field == "status":
+            values[field], error = normalize_asset_choice(value, VULNERABILITY_STATUSES, field)
+        elif field == "asset_id":
+            if not valid_record_id(value) or db.session.get(Asset, value) is None:
+                return None, "asset_id must reference an existing affected asset"
+            values[field] = value
+        elif field == "resolved_at":
+            # Bounds and lifecycle depend on the existing row, checked below.
+            values[field] = value
+        if error:
+            return None, error
+    return values, None
+
+
+def find_vulnerability(vulnerability_id):
+    return db.session.get(Vulnerability, vulnerability_id) if valid_record_id(vulnerability_id) else None
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_vulnerability():
+    values, error = vulnerability_input(request.get_json(silent=True), creating=True)
+    if error:
+        return jsonify({"error": error}), 400
+    row = Vulnerability(**values, status="Open")
+    db.session.add(row)
+    try:
+        db.session.flush()
+        commit_audited("VULNERABILITY_CREATED", f"Vulnerability {row.id} created for asset {row.asset_id}", "Vulnerability Management")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Vulnerability conflicts with current Asset records"}), 409
+    return jsonify({"message": "Vulnerability created successfully", "vulnerability_id": row.id,
+                    "vulnerability": serialize_vulnerability(row)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_vulnerabilities():
+    rows = db.session.execute(db.select(Vulnerability).order_by(Vulnerability.id)).scalars()
+    return jsonify([serialize_vulnerability(row) for row in rows]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities/search", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def search_vulnerabilities():
+    allowed = {"cve_identifier", "severity", "asset_id", "status"}
+    if set(request.args) - allowed:
+        return jsonify({"error": "Unsupported vulnerability search filters"}), 400
+    statement = db.select(Vulnerability).order_by(Vulnerability.id)
+    for field in request.args:
+        if len(request.args.getlist(field)) != 1:
+            return jsonify({"error": f"Repeated search filter: {field}"}), 400
+        value = request.args[field]
+        if field == "cve_identifier":
+            value, error = normalize_cve(value)
+        elif field in ("severity", "status"):
+            value, error = normalize_asset_choice(value, THREAT_SEVERITIES if field == "severity" else VULNERABILITY_STATUSES, field)
+        else:
+            if re.fullmatch(r"[1-9][0-9]{0,18}", value) is None or not valid_record_id(int(value)):
+                return jsonify({"error": "asset_id must be a positive integer"}), 400
+            value, error = int(value), None
+        if error:
+            return jsonify({"error": error}), 400
+        statement = statement.where(getattr(Vulnerability, field) == value)
+    return jsonify([serialize_vulnerability(row) for row in db.session.execute(statement).scalars()]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities/<int:vulnerability_id>", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_vulnerability(vulnerability_id):
+    row = find_vulnerability(vulnerability_id)
+    if row is None:
+        return jsonify({"error": "Vulnerability not found"}), 404
+    return jsonify(serialize_vulnerability(row)), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities/<int:vulnerability_id>", methods=["PUT"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def update_vulnerability(vulnerability_id):
+    row = find_vulnerability(vulnerability_id)
+    if row is None:
+        return jsonify({"error": "Vulnerability not found"}), 404
+    values, error = vulnerability_input(request.get_json(silent=True), creating=False)
+    if error:
+        return jsonify({"error": error}), 400
+    previous, target = row.status, values.get("status", row.status)
+    if "status" in values:
+        index = VULNERABILITY_STATUSES.index(previous)
+        if index == 4 or target != VULNERABILITY_STATUSES[index + 1]:
+            return jsonify({"error": "Invalid transition; required lifecycle: Open -> Under Investigation -> In Progress -> Resolved -> Closed"}), 409
+    if "resolved_at" in values:
+        try:
+            raw = values["resolved_at"]
+            if not isinstance(raw, str) or len(raw) > 64 or contains_control_characters(raw) or "T" not in raw:
+                raise ValueError
+            date = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            created = row.created_at.replace(tzinfo=timezone.utc) if row.created_at.tzinfo is None else row.created_at
+            if date.tzinfo is None or target not in ("Resolved", "Closed") or not created <= date <= datetime.now(timezone.utc):
+                raise ValueError
+            values["resolved_at"] = date.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            return jsonify({"error": "resolved_at requires Resolved/Closed status and an ISO timestamp with timezone between creation and now"}), 400
+    elif target == "Resolved" and previous != "Resolved":
+        values["resolved_at"] = datetime.now(timezone.utc)
+    if all((serialize_user_timestamp(getattr(row, field)) == serialize_user_timestamp(value)
+            if field == "resolved_at" else getattr(row, field) == value) for field, value in values.items()):
+        return jsonify({"error": "No vulnerability changes supplied"}), 400
+    try:
+        result = db.session.execute(db.update(Vulnerability).where(Vulnerability.id == row.id, Vulnerability.status == previous)
+                                    .values(**values), execution_options={"synchronize_session": False})
+        if result.rowcount != 1:
+            db.session.rollback()
+            return jsonify({"error": "Vulnerability state changed; retrieve it and retry"}), 409
+        commit_audited("VULNERABILITY_UPDATED", f"Vulnerability {row.id} updated ({previous} -> {target})", "Vulnerability Management")
+        db.session.refresh(row)
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Vulnerability update conflicts with stored records"}), 409
+    return jsonify({"message": "Vulnerability updated successfully", "vulnerability_id": row.id,
+                    "vulnerability": serialize_vulnerability(row)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/vulnerabilities/<int:vulnerability_id>", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_vulnerability(vulnerability_id):
+    row = find_vulnerability(vulnerability_id)
+    if row is None:
+        return jsonify({"error": "Vulnerability not found"}), 404
+    db.session.delete(row)
+    try:
+        commit_audited("VULNERABILITY_DELETED", f"Vulnerability {vulnerability_id} deleted", "Vulnerability Management")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Vulnerability is referenced by another record"}), 409
+    return jsonify({"message": "Vulnerability deleted successfully", "vulnerability_id": vulnerability_id}), 200
 
 
 def generate_security_report(kind):

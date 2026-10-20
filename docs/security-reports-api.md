@@ -14,7 +14,7 @@ documentation, not a finished assignment report or captured execution evidence.
 | GET /reports/incidents | Total incidents and counts by severity/status |
 | GET /reports/assets | Total assets, Critical assets, counts by type |
 | GET /reports/threats | Total threats, counts by severity/type, recent indicators |
-| GET /reports/vulnerabilities | Vulnerability counts; dependency unavailable until Service 7 is implemented/configured |
+| GET /reports/vulnerabilities | Vulnerability counts from the actual Service 7 API |
 | GET /reports/activity | Audit activity totals, login attempts/failures and frequent actions |
 
 All six allow only Active Security Administrator/Auditor accounts. Analyst and
@@ -45,8 +45,8 @@ Counts come from validated source records, not constants or example responses.
   types), recent_threats containing the seven documented indicator fields.
 - Vulnerability: total_vulnerabilities, vulnerabilities_by_severity,
   vulnerabilities_by_status (Open/Under Investigation/In Progress/Resolved/Closed),
-  critical_vulnerabilities. This successful contract is provisional until the
-  owning Service 7's read API is implemented and verified; see blocker below.
+  critical_vulnerabilities. The approved Service 7 batch verifies this contract
+  against its real read API on an isolated database and on the activated main server.
 - Activity: total_user_activities counts all stored log entries, including
   anonymous failures. login_attempts counts LOGIN_SUCCESS plus LOGIN_FAILURE;
   failed_login_attempts counts LOGIN_FAILURE. most_performed_actions contains
@@ -80,7 +80,7 @@ existing source APIs. No elevated service password or hardcoded token is used.
 | Incidents | /Fatima-Bazzoun-Zeina/incidents | REPORT_INCIDENTS_URL |
 | Threats | /Fatima-Bazzoun-Zeina/threats | REPORT_THREATS_URL |
 | Activity | /Fatima-Bazzoun-Zeina/logs | REPORT_ACTIVITY_URL |
-| Vulnerabilities | No default; unfinished service | REPORT_VULNERABILITIES_URL |
+| Vulnerabilities | /Fatima-Bazzoun-Zeina/vulnerabilities after Service 7 activation | REPORT_VULNERABILITIES_URL |
 
 Default base is http://127.0.0.1:5000/Fatima-Bazzoun-Zeina, configurable through
 REPORT_SOURCE_BASE_URL. Per-source overrides are complete trusted endpoint URLs,
@@ -110,13 +110,17 @@ identify source (users/assets/incidents/threats/activity/vulnerabilities).
 method; 502 invalid/refused/redirected source response; 503 source unavailable,
 timed out or unconfigured. No report counts accompany dependency errors.
 
-Service 7 is not implemented. GET /reports/vulnerabilities currently returns
-503 with source vulnerabilities, not a fabricated successful empty report.
-Its aggregator was tested only against a clearly labeled synthetic HTTP stand-in.
-That is not evidence that Service 7 exists or that its report meets the required
-real database/Postman evidence. Do not implement that service without ownership
-approval. Once its genuine GET API/fields/JWT contract exists, configure its URL,
-verify different severities/statuses and complete the actual report screenshots.
+At the Service 6 commit, Service 7 was not implemented and this endpoint honestly
+returned 503. The approved Service 7 batch now provides the real GET API and a
+default URL under the trusted source base. Real HTTP-to-HTTP tests and the
+Service 7 collection verified multiple severity/status records and matching
+report/SQL values. After explicit student approval, Service 7 was safely migrated
+and the main server restarted. Admin/Auditor Vulnerability API and report reads
+returned 200; SQL counts and distributions matched. No business test data was
+inserted in main by verification. The old Service 6 collection's SR-13 still
+expects the original 503 and needs a separately approved update; use Service 7
+VM-19 for the current successful report evidence.
+No synthetic data or invented zero report is substituted for real records.
 
 ## Running, preservation and actual verification
 
@@ -137,7 +141,8 @@ For reproducibility, start only after safely stopping an existing backend:
 
 Keep the existing ignored .env, JWT_SECRET_KEY, database URL and credentials.
 No REPORT_* setting is necessary for the five existing sources at default port.
-Leave REPORT_VULNERABILITIES_URL unset until Service 7 exists. No report migration.
+Service 7 now supplies its default URL after activation; an explicit override
+must point to that genuine API. No report migration is needed.
 
 Actual full isolated pytest: **2,014 passed in 75.35s** (1,750 earlier +264 report
 cases). Earlier dedicated report run: 255 passed in 24.19s before nine extra

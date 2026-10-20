@@ -194,8 +194,10 @@ login and missing-authentication evidence already belong to the User section.
 ## Outstanding assignment dependencies
 
 Service 3 now implements Incident.asset_id -> Asset.id with restrictive
-deletion and validates affected assets on Incident creation. Vulnerability
-references and independent-service API integration remain pending their owner.
+deletion and validates affected assets on Incident creation. Service 7 now adds
+Vulnerability.asset_id -> Asset.id with restrictive deletion, validated on an
+isolated database and activated with a backup-first migration. Independent-service
+Asset API integration remains pending the agreed architecture stage.
 Service 5 now adds atomic local audit entries for Asset create/update/delete
 and denied access, in addition to retained Asset history. Isolated regressions
 passed; activation on main completed after the student's explicit approval.

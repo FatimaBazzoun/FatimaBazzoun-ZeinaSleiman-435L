@@ -21,6 +21,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from datetime import datetime, timedelta, timezone
+from security_reports import ReportAPIClient, ReportSourceError, SecurityReportsService, configured_sources
 
 @event.listens_for(Engine, "connect")
 def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
@@ -45,6 +46,7 @@ app.config["JWT_SECRET_KEY"] = os.environ["JWT_SECRET_KEY"]
 
 # Token expires after 8 hours
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=8)
+app.config["REPORT_SERVICE_URLS"] = configured_sources(os.environ)
 
 jwt = JWTManager(app)
 
@@ -277,7 +279,7 @@ def commit_audited(action, description, service):
 def audit_rejected_access(response):
     services = {"users": "Users and Identity Management", "roles": "Users and Identity Management",
                 "assets": "Asset Management", "incidents": "Incident Management",
-                "threats": "Threat Intelligence", "logs": "Security Audit Logging"}
+                "threats": "Threat Intelligence", "logs": "Security Audit Logging", "reports": "Security Reports"}
     relative = request.path.removeprefix("/Fatima-Bazzoun-Zeina").strip("/").split("/")[0]
     service = services.get(relative)
     failed_login = request.endpoint == "login" and 400 <= response.status_code < 500
@@ -1975,6 +1977,52 @@ def delete_log(log_id):
         db.session.rollback()
         return jsonify({"error": "Security log is referenced by another record"}), 409
     return jsonify({"message": "Security log deleted successfully", "log_id": log_id}), 200
+
+
+def generate_security_report(kind):
+    if request.args or request.get_data():
+        return jsonify({"error": "Report APIs do not accept query parameters or request bodies"}), 400
+    try:
+        client = ReportAPIClient(app.config["REPORT_SERVICE_URLS"], request.headers["Authorization"])
+        return jsonify(SecurityReportsService(client).generate(kind)), 200
+    except ReportSourceError as error:
+        return jsonify({"error": str(error), "source": error.source}), error.status
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/summary", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def security_summary_report():
+    return generate_security_report("summary")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/incidents", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def incident_report():
+    return generate_security_report("incidents")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/assets", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def asset_report():
+    return generate_security_report("assets")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/threats", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def threat_report():
+    return generate_security_report("threats")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/vulnerabilities", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def vulnerability_report():
+    return generate_security_report("vulnerabilities")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/reports/activity", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def activity_report():
+    return generate_security_report("activity")
 
 
 # Start database and server

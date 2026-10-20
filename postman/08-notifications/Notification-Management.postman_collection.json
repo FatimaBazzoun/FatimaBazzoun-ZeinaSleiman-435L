@@ -1,0 +1,961 @@
+{
+  "info": {
+    "_postman_id": "6e2c93c7-d646-40e9-b23d-58596a2f4460",
+    "name": "EECE 435L Sprint 1 - Notification Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "20 ordered requests: five prerequisites (four role logins + fresh ordinary Employee registration), fifteen report evidence scenarios. Covers six APIs, two creations, empty results, recipient isolation, real read timestamps, all four search filters in two scenarios, validation, Auditor read-only, denied/allowed deletion, missing resource and missing JWT. Run only after approved Service 8 migration/restart. Select private ready environment. Existing Admin/Analyst/Auditor credentials are reused without reset; Employee test account is freshly created. Runtime tokens/IDs auto-capture. No real records are overwritten/deleted; captured disposable notification ID guard protects mutations. Retain secondary notification/recipient for DB evidence. Collection is not a claim of student screenshots.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Login and disposable recipient",
+      "item": [
+        {
+          "name": "NT-01 Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: existing verified Active account; no password reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Select the private ready Notification environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Security Administrator'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Security Administrator')pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: existing verified Active account; no password reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Select the private ready Notification environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Security Analyst'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Security Analyst')pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: existing verified Active account; no password reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Select the private ready Notification environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Auditor'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Auditor')pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-04 Register fresh disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Setup only: create a fresh ordinary Employee so empty notification evidence is reproducible. Never reuse/delete real accounts. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Notification Recipient\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Notification Verification\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('employee_username','nt_'+suffix);pm.environment.set('employee_email','nt_'+suffix+'@example.test');",
+                  "['user_id','created_user_id','employee_token','notification_id','created_notification_id','secondary_notification_id','read_at'].forEach(k=>pm.environment.unset(k));",
+                  "if(!pm.environment.get('employee_password'))throw new Error('Private generated employee password required');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Ordinary disposable account',()=>{pm.expect(pm.response.json().role).to.eql('Regular Employee/User');pm.expect(pm.response.json().user_id).to.be.a('number');});",
+                  "if(pm.response.code===201){pm.environment.set('user_id',pm.response.json().user_id);pm.environment.set('created_user_id',pm.response.json().user_id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-05 Login disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: authenticate the account just registered. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Employee role',()=>pm.expect(pm.response.json().role).to.eql('Regular Employee/User'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Regular Employee/User')pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create and retrieve",
+      "item": [
+        {
+          "name": "NT-06 Retrieve empty personal notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/user/{{user_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Existing fresh user has no notifications. This must precede NT-07. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('user_id')||String(pm.environment.get('user_id'))!==String(pm.environment.get('created_user_id')))throw new Error('Run NT-04 first; use only its fresh recipient');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Empty notification array',()=>pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-07 Create employee system notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "First successful creation; capture actual ID. Show both inserted notification rows in DB after NT-08. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{user_id}},\n  \"title\": \"Disposable system notice\",\n  \"message\": \"Postman verification notice, not a real security incident.\",\n  \"notification_type\": \"System Notification\",\n  \"severity\": \"Medium\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('user_id')||String(pm.environment.get('user_id'))!==String(pm.environment.get('created_user_id')))throw new Error('Run NT-04 first; use only its fresh recipient');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Unread recipient and actual creation timestamp',()=>{const n=pm.response.json().notification;pm.expect(n.user_id).to.eql(Number(pm.environment.get('user_id')));pm.expect(n.status).to.eql('Unread');pm.expect(n.read_at).to.eql(null);pm.expect(n.created_at).to.match(/Z$/);});",
+                  "if(pm.response.code===201){pm.environment.set('notification_id',pm.response.json().notification_id);pm.environment.set('created_notification_id',pm.response.json().notification_id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-08 Create analyst security notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Second creation with different recipient/type/severity; IDs are genuine, never prefilled. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{analyst_id}},\n  \"title\": \"Disposable analyst alert\",\n  \"message\": \"Demonstration only; no actual compromise is claimed.\",\n  \"notification_type\": \"Security Alert\",\n  \"severity\": \"High\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Second recipient and type',()=>{const n=pm.response.json().notification;pm.expect(n.user_id).to.eql(Number(pm.environment.get('analyst_id')));pm.expect(n.notification_type).to.eql('Security Alert');pm.expect(n.severity).to.eql('High');});",
+                  "if(pm.response.code===201)pm.environment.set('secondary_notification_id',pm.response.json().notification_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-09 Employee retrieves personal notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/user/{{user_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Recipient history includes only this fresh Employee's record. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('user_id')||String(pm.environment.get('user_id'))!==String(pm.environment.get('created_user_id')))throw new Error('Run NT-04 first; use only its fresh recipient');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Only own notifications returned',()=>{const a=pm.response.json();pm.expect(a).to.be.an('array').with.lengthOf(1);pm.expect(a[0].id).to.eql(Number(pm.environment.get('notification_id')));pm.expect(a[0].user_id).to.eql(Number(pm.environment.get('user_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-10 Auditor retrieves existing unread notification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{notification_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Successful detail API and before-read evidence. Capture DB before NT-13. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('notification_id')||String(pm.environment.get('notification_id'))!==String(pm.environment.get('created_notification_id')))throw new Error('Run NT-07 first; mutate only its disposable notification');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Existing unread detail',()=>{const n=pm.response.json();pm.expect(n.id).to.eql(Number(pm.environment.get('notification_id')));pm.expect(n.status).to.eql('Unread');pm.expect(n.read_at).to.eql(null);});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Validation and ownership",
+      "item": [
+        {
+          "name": "NT-11 Reject invalid severity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "One representative validation rejection. Remaining malformed/required/choice edge cases are local pytest coverage. Expected HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{user_id}},\n  \"title\": \"Disposable system notice\",\n  \"message\": \"Postman verification notice, not a real security incident.\",\n  \"notification_type\": \"System Notification\",\n  \"severity\": \"Urgent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('user_id')||String(pm.environment.get('user_id'))!==String(pm.environment.get('created_user_id')))throw new Error('Run NT-04 first; use only its fresh recipient');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-12 Employee cannot read analyst notification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{secondary_notification_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Recipient isolation prevents reading another user's record even with a valid Employee JWT. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Permission error',()=>pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Mark read and search",
+      "item": [
+        {
+          "name": "NT-13 Employee marks own notification read",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{notification_id}}/read",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Send no body. Show Unread/null DB before and Read/actual UTC read_at DB after. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('notification_id')||String(pm.environment.get('notification_id'))!==String(pm.environment.get('created_notification_id')))throw new Error('Run NT-07 first; mutate only its disposable notification');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Read timestamp recorded',()=>{const n=pm.response.json().notification;pm.expect(n.status).to.eql('Read');pm.expect(n.read_at).to.match(/Z$/);pm.expect(Date.parse(n.read_at)).to.be.at.least(Date.parse(n.created_at));});",
+                  "if(pm.response.code===200)pm.environment.set('read_at',pm.response.json().notification.read_at);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-14 Auditor cannot mark notifications read",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{secondary_notification_id}}/read",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Auditor remains read-only; the Analyst's notification remains Unread. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Read-only denial',()=>pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-15 Analyst searches own user and type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/search?user_id={{analyst_id}}&notification_type=Security%20Alert",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Combined search demonstrates User AND Notification Type. Analyst results cannot include other recipients. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('User/type filters and ownership',()=>{const a=pm.response.json();pm.expect(a.some(n=>n.id===Number(pm.environment.get('secondary_notification_id')))).to.eql(true);a.forEach(n=>{pm.expect(n.user_id).to.eql(Number(pm.environment.get('analyst_id')));pm.expect(n.notification_type).to.eql('Security Alert');});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-16 Auditor searches severity and read status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/search?severity=Medium&status=Read",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Combined search demonstrates Severity AND Status. Along with NT-15 covers all four required filters. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Severity/status filters',()=>{const a=pm.response.json();pm.expect(a.some(n=>n.id===Number(pm.environment.get('notification_id')))).to.eql(true);a.forEach(n=>{pm.expect(n.severity).to.eql('Medium');pm.expect(n.status).to.eql('Read');});});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Delete and authentication",
+      "item": [
+        {
+          "name": "NT-17 Employee cannot delete own notification",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{notification_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Unauthorized deletion: recipient ownership does not grant administrator deletion rights. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('notification_id')||String(pm.environment.get('notification_id'))!==String(pm.environment.get('created_notification_id')))throw new Error('Run NT-07 first; mutate only its disposable notification');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Administrator permission required',()=>pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-18 Administrator deletes disposable notification",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{notification_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete only the fresh NT-07 notification. Preserve recipient account, secondary notification and audit evidence. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('notification_id')||String(pm.environment.get('notification_id'))!==String(pm.environment.get('created_notification_id')))throw new Error('Run NT-07 first; mutate only its disposable notification');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct deleted ID',()=>pm.expect(pm.response.json().notification_id).to.eql(Number(pm.environment.get('created_notification_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-19 Retrieve deleted notification returns not found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{notification_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required invalid-ID evidence also confirms the successful deletion. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Not-found explanation',()=>pm.expect(pm.response.json().error).to.eql('Notification not found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NT-20 Missing JWT rejected",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/notifications/{{secondary_notification_id}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authentication error: no Bearer token, distinct from authenticated 403. Expected HTTP 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Authentication explanation',()=>pm.expect(pm.response.json().error).to.eql('Authentication required'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

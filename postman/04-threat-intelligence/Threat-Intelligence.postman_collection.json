@@ -1,0 +1,940 @@
+{
+  "info": {
+    "_postman_id": "fca1e565-6e1e-4ad7-ac07-b56c885211ba",
+    "name": "EECE 435L Sprint 1 - Threat Intelligence",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Service 4 report-focused collection: 19 ordered requests (four existing-role login prerequisites + 15 distinct evidence cases). Import the private ready Threat environment, run TI-01 through TI-19. Never share private credentials/tokens. Disposable IP/domain/hash values regenerate at TI-05; IDs/JWTs capture automatically. Only newly created IP is updated/deleted. No external intelligence feed or real attack is claimed. Source and severity describe disposable test scenarios. Service 4-specific matrix permits Auditor list/detail, not search; global matrix ambiguity is documented. Automatic audit integration awaits Service 5.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!pm.environment.get('base_url'))throw new Error('Select the private ready Threat environment');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Existing role logins",
+      "item": [
+        {
+          "name": "TI-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse a prepared active account; no registration or credential reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Import and select the private ready Threat environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Administrator\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Administrator\")pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse a prepared active account; no registration or credential reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Import and select the private ready Threat environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Analyst\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Analyst\")pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse a prepared active account; no registration or credential reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Import and select the private ready Threat environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Auditor\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Auditor\")pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse a prepared active account; no registration or credential reset. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Import and select the private ready Threat environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Regular Employee/User\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Regular Employee/User\")pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Add indicators and validate",
+      "item": [
+        {
+          "name": "TI-05 Create High IP indicator",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create the primary disposable IP indicator. High illustrates simulated network-abuse risk. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"IP Address\",\n  \"threat_value\": \"{{ip_value}}\",\n  \"description\": \"Disposable documentation-prefix IPv6 indicator representing simulated network abuse, not an observed production attack.\",\n  \"severity\": \"High\",\n  \"source\": \"{{threat_source}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('threat_suffix',suffix);",
+                  "pm.environment.set('ip_value','2001:db8:'+suffix.match(/.{1,4}/g).slice(0,5).join(':')+':1');",
+                  "pm.environment.set('domain_value','ti-'+suffix+'.example.test');",
+                  "pm.environment.set('hash_value',suffix);",
+                  "pm.environment.set('threat_source','Local TI '+suffix);",
+                  "['threat_id','created_threat_id','domain_threat_id','hash_threat_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete threat fields',()=>{const t=pm.response.json().threat;pm.expect(t).to.include.keys('id','threat_type','threat_value','description','severity','source','date_added');pm.expect(t.date_added).to.match(/Z$/);});",
+                  "if(pm.response.code===201){pm.environment.set('threat_id',pm.response.json().threat_id);pm.environment.set('created_threat_id',pm.response.json().threat_id);}",
+                  "pm.test('Canonical IP saved',()=>pm.expect(pm.response.json().threat.threat_value).to.eql(pm.environment.get('ip_value')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-06 Create Medium Domain indicator",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Second distinct indicator: reserved test domain, illustrative Medium severity. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"Domain\",\n  \"threat_value\": \"{{domain_value}}\",\n  \"description\": \"Disposable reserved .test domain representing a simulated suspicious-domain investigation.\",\n  \"severity\": \"Medium\",\n  \"source\": \"{{threat_source}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete threat fields',()=>{const t=pm.response.json().threat;pm.expect(t).to.include.keys('id','threat_type','threat_value','description','severity','source','date_added');pm.expect(t.date_added).to.match(/Z$/);});",
+                  "if(pm.response.code===201)pm.environment.set('domain_threat_id',pm.response.json().threat_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-07 Create Low File Hash indicator",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Third indicator demonstrates hash format support. Low reflects an unconfirmed disposable format-only test value. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"File Hash\",\n  \"threat_value\": \"{{hash_value}}\",\n  \"description\": \"Disposable MD5-shaped hexadecimal test value only; not a claim that a real malware sample was hashed.\",\n  \"severity\": \"Low\",\n  \"source\": \"{{threat_source}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete threat fields',()=>{const t=pm.response.json().threat;pm.expect(t).to.include.keys('id','threat_type','threat_value','description','severity','source','date_added');pm.expect(t.date_added).to.match(/Z$/);});",
+                  "if(pm.response.code===201)pm.environment.set('hash_threat_id',pm.response.json().threat_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-08 Reject duplicate indicator",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Same type/value cannot be inserted twice. Other format and duplicate-normalization boundaries are covered by pytest. Expected HTTP 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"IP Address\",\n  \"threat_value\": \"{{ip_value}}\",\n  \"description\": \"Disposable documentation-prefix IPv6 indicator representing simulated network abuse, not an observed production attack.\",\n  \"severity\": \"High\",\n  \"source\": \"{{threat_source}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 409',()=>pm.response.to.have.status(409));",
+                  "pm.test('Meaningful duplicate error',()=>pm.expect(pm.response.json().error).to.include('already exists'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-09 Reject invalid IP value",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Representative invalid-input evidence; domain/hash/severity/missing-field boundaries are extensively covered in pytest. Expected HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"IP Address\",\n  \"threat_value\": \"999.999.1.1\",\n  \"description\": \"Disposable documentation-prefix IPv6 indicator representing simulated network abuse, not an observed production attack.\",\n  \"severity\": \"High\",\n  \"source\": \"{{threat_source}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('IP validation error',()=>pm.expect(pm.response.json().error).to.include('IP address'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Retrieve and search",
+      "item": [
+        {
+          "name": "TI-10 Auditor retrieves all indicators",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required list response; Auditor has read-only list/detail access. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Array includes three created threats',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');['threat_id','domain_threat_id','hash_threat_id'].forEach(k=>pm.expect(x.map(t=>t.id)).to.include(Number(pm.environment.get(k))));x.forEach(t=>pm.expect(t).to.include.keys('severity','source','date_added'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-11 Analyst retrieves IP before update",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/{{threat_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Existing-record retrieval and before-update evidence in one request. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Existing threat before update',()=>{const t=pm.response.json();pm.expect(t.id).to.eql(Number(pm.environment.get('threat_id')));pm.expect(t.severity).to.eql('High');pm.environment.set('original_date_added',t.date_added);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-12 Search by threat type",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/search?threat_type=Domain",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search scenario. Type/severity are canonical exact filters; value/source are literal case-insensitive substrings; combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected matching indicator',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');pm.expect(x.map(t=>t.id)).to.include(Number(pm.environment.get('domain_threat_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-13 Search by threat value",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/search?threat_value={{ip_value}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search scenario. Type/severity are canonical exact filters; value/source are literal case-insensitive substrings; combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected matching indicator',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');pm.expect(x.map(t=>t.id)).to.include(Number(pm.environment.get('threat_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-14 Search by severity",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/search?severity=High",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search scenario. Type/severity are canonical exact filters; value/source are literal case-insensitive substrings; combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected matching indicator',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');pm.expect(x.map(t=>t.id)).to.include(Number(pm.environment.get('threat_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-15 Search by source",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/search?source={{threat_source}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search scenario. Type/severity are canonical exact filters; value/source are literal case-insensitive substrings; combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected matching indicator',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');pm.expect(x.map(t=>t.id)).to.include(Number(pm.environment.get('threat_id')));});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Update and delete",
+      "item": [
+        {
+          "name": "TI-16 Administrator updates threat information",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/{{threat_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required after-update evidence. Only description, severity and source may change; type, value and original date remain unchanged. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Reviewed disposable threat: simulated elevated network-abuse risk; no real compromise claimed.\",\n  \"severity\": \"Critical\",\n  \"source\": \"Reviewed TI {{threat_suffix}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id=pm.environment.get('threat_id'),created=pm.environment.get('created_threat_id');if(!id||String(id)!==String(created))throw new Error('Run TI-05 and retain its captured disposable threat ID; never target an existing real record');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Complete threat fields',()=>{const t=pm.response.json().threat;pm.expect(t).to.include.keys('id','threat_type','threat_value','description','severity','source','date_added');pm.expect(t.date_added).to.match(/Z$/);});",
+                  "pm.test('Updated fields and original identity/date preserved',()=>{const t=pm.response.json().threat;pm.expect(t.severity).to.eql('Critical');pm.expect(t.source).to.eql('Reviewed TI '+pm.environment.get('threat_suffix'));pm.expect(t.threat_value).to.eql(pm.environment.get('ip_value'));pm.expect(t.date_added).to.eql(pm.environment.get('original_date_added'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-17 Employee deletion denied",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/{{threat_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required unauthorized deletion prevention. The existing threat must remain. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id=pm.environment.get('threat_id'),created=pm.environment.get('created_threat_id');if(!id||String(id)!==String(created))throw new Error('Run TI-05 and retain its captured disposable threat ID; never target an existing real record');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Permission error',()=>pm.expect(pm.response.json().error).to.include('Forbidden'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-18 Administrator deletes disposable IP",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/{{threat_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required successful deletion. Only the IP created in this run is targeted; secondary test indicators remain for evidence. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id=pm.environment.get('threat_id'),created=pm.environment.get('created_threat_id');if(!id||String(id)!==String(created))throw new Error('Run TI-05 and retain its captured disposable threat ID; never target an existing real record');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct disposable ID deleted',()=>pm.expect(pm.response.json().threat_id).to.eql(Number(pm.environment.get('created_threat_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TI-19 Retrieve deleted indicator returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats/{{threat_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required nonexistent-record evidence doubles as confirmation of the real deletion. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id=pm.environment.get('threat_id'),created=pm.environment.get('created_threat_id');if(!id||String(id)!==String(created))throw new Error('Run TI-05 and retain its captured disposable threat ID; never target an existing real record');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Missing threat error',()=>pm.expect(pm.response.json().error).to.eql('Threat not found'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

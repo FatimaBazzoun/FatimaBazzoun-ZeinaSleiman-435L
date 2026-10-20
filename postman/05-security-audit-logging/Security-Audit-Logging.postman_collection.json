@@ -1,0 +1,989 @@
+{
+  "info": {
+    "_postman_id": "6f5d8b93-e2f3-4458-8d2f-43e7e959cd14",
+    "name": "EECE 435L Sprint 1 - Security Audit Logging",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "21 ordered requests: four existing role logins and one quiet-user prerequisite, followed by 16 distinct evidence scenarios. Import the PRIVATE ready environment; tokens/IDs capture automatically. Manual records describe disposable exercises, not actual events. Real successful/failed logins, admin registration and denied deletion automatically generate separate audit entries. Only the newly created primary manual log is deleted. Service 5 migration/server activation must wait until ongoing Service 4 screenshots are safely paused. Do not share credentials or private environment. No future-service requests.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!pm.environment.get('base_url'))throw new Error('Select the private ready Audit environment');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Prerequisites",
+      "item": [
+        {
+          "name": "AL-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: actual successful login also creates a LOGIN_SUCCESS log. Existing credentials are reused. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Select the private ready Audit environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Administrator\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Administrator\")pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: actual successful login also creates a LOGIN_SUCCESS log. Existing credentials are reused. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Select the private ready Audit environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Analyst\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Analyst\")pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: actual successful login also creates a LOGIN_SUCCESS log. Existing credentials are reused. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Select the private ready Audit environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Auditor\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Auditor\")pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: actual successful login also creates a LOGIN_SUCCESS log. Existing credentials are reused. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Select the private ready Audit environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Regular Employee/User\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Regular Employee/User\")pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-05 Create disposable user with no personal logs",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required empty-user-logs prerequisite. Admin performs registration; the new user never logs in or acts. USER_CREATED is attributed to Admin, so the new user has no personal audit entries. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Audit Empty-Logs User\",\n  \"username\": \"{{quiet_username}}\",\n  \"email\": \"{{quiet_email}}\",\n  \"password\": \"{{quiet_password}}\",\n  \"department\": \"Audit Verification\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('audit_suffix',s);pm.environment.set('quiet_username','audit_quiet_'+s.slice(0,16));pm.environment.set('quiet_email','audit.quiet.'+s+'@example.test');",
+                  "pm.environment.set('quiet_password',pm.variables.replaceIn('{{$guid}}')+pm.variables.replaceIn('{{$guid}}'));pm.environment.set('manual_action','MANUAL_'+s);",
+                  "['quiet_user_id','log_id','created_log_id','secondary_log_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Fresh ordinary user',()=>{pm.expect(pm.response.json().role).to.eql('Regular Employee/User');pm.expect(pm.response.json().user_id).to.be.a('number');});",
+                  "if(pm.response.code===201)pm.environment.set('quiet_user_id',pm.response.json().user_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create logs and validate",
+      "item": [
+        {
+          "name": "AL-06 Create Information log for administrator",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required explicit POST /logs. A manual test record, not a fabricated actual system event. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{admin_user_id}},\n  \"action\": \"{{manual_action}}\",\n  \"description\": \"Manual disposable verification record: administrator reviewed the local API exercise.\",\n  \"severity\": \"Information\",\n  \"related_service\": \"Security Audit Logging\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete immutable log',()=>{const x=pm.response.json().log;pm.expect(x).to.include.keys('id','user_id','action','description','timestamp','severity','related_service');pm.expect(x.timestamp).to.match(/Z$/);});",
+                  "if(pm.response.code===201){const x=pm.response.json().log;pm.environment.set('log_id',x.id);pm.environment.set('created_log_id',x.id);pm.environment.set('audit_date',x.timestamp.slice(0,10));}",
+                  "pm.test('Selected user linked',()=>pm.expect(pm.response.json().log.user_id).to.eql(Number(pm.environment.get('admin_user_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-07 Create Warning log for employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required logs for multiple users, using a different severity and an explicitly simulated manual description. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{employee_user_id}},\n  \"action\": \"{{manual_action}}\",\n  \"description\": \"Manual disposable verification record describing a simulated employee security warning.\",\n  \"severity\": \"Warning\",\n  \"related_service\": \"Security Audit Logging\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete immutable log',()=>{const x=pm.response.json().log;pm.expect(x).to.include.keys('id','user_id','action','description','timestamp','severity','related_service');pm.expect(x.timestamp).to.match(/Z$/);});",
+                  "if(pm.response.code===201)pm.environment.set('secondary_log_id',pm.response.json().log_id);",
+                  "pm.test('Different user and severity',()=>{const x=pm.response.json().log;pm.expect(x.user_id).to.eql(Number(pm.environment.get('employee_user_id')));pm.expect(x.severity).to.eql('Warning');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-08 Failed login generates automatic log",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Demonstrate real failed authentication automatically generating LOGIN_FAILURE without storing credentials or asserting an unverified User. Expected HTTP 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{bad_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('bad_password','intentionally-wrong-'+pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Generic credential error',()=>pm.expect(pm.response.json().error).to.eql('Invalid credentials'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-09 Reject invalid log severity",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Representative invalid-input evidence: log levels differ from incident/threat levels. Other fields, immutable timestamps and formats are covered by pytest. Expected HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{employee_user_id}},\n  \"action\": \"{{manual_action}}\",\n  \"description\": \"This invalid severity must not be inserted.\",\n  \"severity\": \"High\",\n  \"related_service\": \"Security Audit Logging\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Meaningful severity validation',()=>pm.expect(pm.response.json().error).to.include('severity'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Retrieve and search logs",
+      "item": [
+        {
+          "name": "AL-10 Auditor retrieves all logs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required all-logs evidence: manual verification entries are clearly distinguished from actual automatic events. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Manual and actual automatic events are present',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array');['log_id','secondary_log_id'].forEach(k=>pm.expect(x.map(v=>v.id)).to.include(Number(pm.environment.get(k))));['LOGIN_SUCCESS','LOGIN_FAILURE','USER_CREATED','AUDIT_LOG_CREATED'].forEach(a=>pm.expect(x.map(v=>v.action)).to.include(a));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-11 Analyst retrieves specific log",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/{{log_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required existing-record retrieval. Analyst may retrieve a specific record but may not list all or delete logs. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Existing immutable log',()=>{const x=pm.response.json();pm.expect(x.id).to.eql(Number(pm.environment.get('log_id')));pm.expect(x.action).to.eql(pm.environment.get('manual_action'));pm.expect(x).to.include.keys('user_id','description','timestamp','severity','related_service');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-12 Search logs by user",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/search?user_id={{employee_user_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search filter. User/severity/UTC date are exact; action/service are escaped literal case-insensitive substrings. Combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected filtered results',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array').and.not.empty;x.forEach(v=>pm.expect(v.user_id).to.eql(Number(pm.environment.get('employee_user_id'))));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-13 Search logs by UTC date",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/search?date={{audit_date}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search filter. User/severity/UTC date are exact; action/service are escaped literal case-insensitive substrings. Combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected filtered results',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array').and.not.empty;x.forEach(v=>pm.expect(v.timestamp.slice(0,10)).to.eql(pm.environment.get('audit_date')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-14 Search logs by action",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/search?action={{manual_action}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search filter. User/severity/UTC date are exact; action/service are escaped literal case-insensitive substrings. Combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected filtered results',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array').and.not.empty;pm.expect(x).to.have.length(2);x.forEach(v=>pm.expect(v.action).to.eql(pm.environment.get('manual_action')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-15 Search logs by severity",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/search?severity=Warning",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search filter. User/severity/UTC date are exact; action/service are escaped literal case-insensitive substrings. Combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected filtered results',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array').and.not.empty;x.forEach(v=>pm.expect(v.severity).to.eql('Warning'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-16 Search logs by related service",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/search?related_service=Security%20Audit%20Logging",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required search filter. User/severity/UTC date are exact; action/service are escaped literal case-insensitive substrings. Combined filters use AND. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected filtered results',()=>{const x=pm.response.json();pm.expect(x).to.be.an('array').and.not.empty;x.forEach(v=>pm.expect(v.related_service).to.include('Security Audit Logging'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-17 Auditor retrieves employee logs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/user/{{employee_user_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required retrieve-logs-by-user API; only the selected user's actual/manual activity is included. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Only selected user activity returned',()=>{const x=pm.response.json();pm.expect(x.map(v=>v.id)).to.include(Number(pm.environment.get('secondary_log_id')));x.forEach(v=>pm.expect(v.user_id).to.eql(Number(pm.environment.get('employee_user_id'))));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-18 Existing user with no logs returns empty array",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/user/{{quiet_user_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Explicit required empty-result evidence. The AL-05 user exists but has never authenticated or performed an operation. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Existing quiet user has zero logs',()=>pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Authorized and unauthorized deletion",
+      "item": [
+        {
+          "name": "AL-19 Employee deletion denied and logged",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/{{log_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required unauthorized deletion prevention; also creates an actual UNAUTHORIZED_ACCESS event. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const a=pm.environment.get('log_id'),b=pm.environment.get('created_log_id');if(!a||String(a)!==String(b))throw new Error('Run AL-06 first; never substitute an existing real log ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Permission denied',()=>pm.expect(pm.response.json().error).to.include('Forbidden'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-20 Administrator deletes disposable log",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/{{log_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required authorized deletion. The operation appends AUDIT_LOG_DELETED atomically; other original records are untouched. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const a=pm.environment.get('log_id'),b=pm.environment.get('created_log_id');if(!a||String(a)!==String(b))throw new Error('Run AL-06 first; never substitute an existing real log ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct disposable record deleted',()=>pm.expect(pm.response.json().log_id).to.eql(Number(pm.environment.get('created_log_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AL-21 Deleted log retrieval returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/logs/{{log_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required invalid-ID lookup doubles as deletion confirmation; no separate redundant missing-record request. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const a=pm.environment.get('log_id'),b=pm.environment.get('created_log_id');if(!a||String(a)!==String(b))throw new Error('Run AL-06 first; never substitute an existing real log ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Meaningful missing-record response',()=>pm.expect(pm.response.json().error).to.eql('Security log not found'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

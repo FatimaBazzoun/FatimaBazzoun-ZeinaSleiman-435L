@@ -1,0 +1,1064 @@
+{
+  "info": {
+    "_postman_id": "85cd34ce-378b-4c18-81da-7148d16d907c",
+    "name": "EECE 435L Sprint 1 - Incident Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Report-focused Service 3 collection: 19 requests (4 existing role logins + 1 disposable affected-Asset prerequisite, then 14 evidence requests). Import instance/postman/Incident-Management.ready.local.postman_environment.json and select Service 3 - Ready Local (PRIVATE). Run IN-01 through IN-19 in order on the main server, port 5000. Credentials are prepared locally; JWTs and IDs capture automatically. The required GET after adding a note also demonstrates existing-incident retrieval, avoiding a duplicate GET. Lifecycle evidence: IN-06 Open, IN-14 Under Investigation, IN-17 Mitigated, IN-18 Resolved, IN-19 Closed. No production records are reset. Service 5 automatic audit delivery remains pending.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!pm.environment.get('base_url'))throw new Error('Select the private ready Incident environment');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Prerequisites",
+      "item": [
+        {
+          "name": "IN-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Obtain the Security Administrator token from an existing prepared account; setup only. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Import and select the prepared private Incident environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Administrator\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Security Administrator\")pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Obtain the Security Analyst token from an existing prepared account; setup only. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Import and select the prepared private Incident environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Analyst\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Security Analyst\")pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Obtain the Auditor token from an existing prepared account; setup only. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Import and select the prepared private Incident environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Auditor\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Auditor\")pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Obtain the Regular Employee/User token from an existing prepared account; setup only. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Import and select the prepared private Incident environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Regular Employee/User\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Regular Employee/User\")pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-05 Create disposable affected asset",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required Asset prerequisite: create a real disposable Asset FK without modifying an existing record. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{asset_name}}\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"198.51.100.190\",\n  \"department\": \"Incident API Verification\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{reporter_id}},\n  \"criticality\": \"High\",\n  \"location\": \"Disposable test lab\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('incident_suffix',suffix);",
+                  "pm.environment.set('asset_name','IN Asset '+suffix);",
+                  "pm.environment.set('primary_incident_title','IN High '+suffix);",
+                  "pm.environment.set('secondary_incident_title','IN Low '+suffix);",
+                  "['asset_id','incident_id','created_incident_id','secondary_incident_id','note_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Created affected asset',()=>pm.expect(pm.response.json().asset.owner_id).to.eql(Number(pm.environment.get('reporter_id'))));",
+                  "if(pm.response.code===201)pm.environment.set('asset_id',String(pm.response.json().asset_id));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create different severities",
+      "item": [
+        {
+          "name": "IN-06 Employee reports High incident",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create a High-severity employee report; simulated account-compromise risk justifies High. Show the stored incident, reporter FK and Asset FK. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{primary_incident_title}}\",\n  \"description\": \"Disposable verification incident: simulated account compromise risk on an organizational server.\",\n  \"category\": \"Account Compromise\",\n  \"severity\": \"High\",\n  \"reporter_id\": {{reporter_id}},\n  \"asset_id\": {{asset_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Incident fields and initial lifecycle',()=>{const i=pm.response.json().incident;pm.expect(i).to.include.all.keys('id','title','description','category','severity','reporter_id','asset_id','assigned_analyst_id','status','created_at','resolved_at','notes');pm.expect(i.status).to.eql('Open');pm.expect(i.created_at).to.match(/Z$/);pm.expect(i.resolved_at).to.eql(null);pm.expect(i.assigned_analyst_id).to.eql(null);});",
+                  "pm.test('Bound reporter',()=>pm.expect(pm.response.json().incident.reporter_id).to.eql(Number(pm.environment.get('reporter_id'))));",
+                  "if(pm.response.code===201){pm.environment.set('incident_id',String(pm.response.json().incident_id));pm.environment.set('created_incident_id',String(pm.response.json().incident_id));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-07 Administrator reports Low incident",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create a second incident with Low severity; a blocked test probe with no compromise illustrates limited impact. Show both incident rows. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{secondary_incident_title}}\",\n  \"description\": \"Disposable verification incident: blocked test probe without compromise or service impact.\",\n  \"category\": \"Reconnaissance\",\n  \"severity\": \"Low\",\n  \"reporter_id\": {{admin_user_id}},\n  \"asset_id\": {{asset_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Incident fields and initial lifecycle',()=>{const i=pm.response.json().incident;pm.expect(i).to.include.all.keys('id','title','description','category','severity','reporter_id','asset_id','assigned_analyst_id','status','created_at','resolved_at','notes');pm.expect(i.status).to.eql('Open');pm.expect(i.created_at).to.match(/Z$/);pm.expect(i.resolved_at).to.eql(null);pm.expect(i.assigned_analyst_id).to.eql(null);});",
+                  "if(pm.response.code===201)pm.environment.set('secondary_incident_id',String(pm.response.json().incident_id));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Validation and retrieval",
+      "item": [
+        {
+          "name": "IN-08 Reject invalid severity",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Representative validation evidence: unsupported severity is rejected before insertion. Expected HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{primary_incident_title}}\",\n  \"description\": \"Disposable verification incident: simulated account compromise risk on an organizational server.\",\n  \"category\": \"Account Compromise\",\n  \"severity\": \"Urgent\",\n  \"reporter_id\": {{reporter_id}},\n  \"asset_id\": {{asset_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-09 Auditor retrieves all incidents",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required list evidence: multiple incidents with current status and assigned analyst, read-only Auditor access. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Array includes both incidents',()=>{const a=pm.response.json();pm.expect(a).to.be.an('array');['incident_id','secondary_incident_id'].forEach(k=>pm.expect(a.map(i=>i.id)).to.include(Number(pm.environment.get(k))));a.forEach(i=>pm.expect(i).to.include.all.keys('status','assigned_analyst_id','severity'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-10 Nonexistent incident returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{nonexistent_incident_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required missing-resource evidence; meaningful Incident not found response. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Assign and investigate",
+      "item": [
+        {
+          "name": "IN-11 Employee assignment denied",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/assign",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required unauthorized assignment evidence: employee cannot assign an incident, even their own. Expected HTTP 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": {{analyst_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-12 Administrator assigns Security Analyst",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/assign",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required authorized assignment evidence; show assigned_analyst_id in the updated incident row. Automatic Service 5 audit delivery remains pending. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": {{analyst_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Assigned analyst stored',()=>pm.expect(pm.response.json().incident.assigned_analyst_id).to.eql(Number(pm.environment.get('analyst_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-13 Reject skipped Open to Closed transition",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required lifecycle validation: cannot jump from Open directly to Closed. Incident must stay Open. Expected HTTP 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Closed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 409',()=>pm.response.to.have.status(409));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-14 Advance to Under Investigation",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required lifecycle evidence: advance to Under Investigation; show the changed database status. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Under Investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected current status',()=>pm.expect(pm.response.json().incident.status).to.eql(\"Under Investigation\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-15 Assigned analyst adds investigation note",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/notes",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required notes evidence; authenticated analyst authors a note linked to this incident. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Recorded test evidence for this disposable incident. No production response actions were executed.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Note links and author',()=>{const n=pm.response.json().note;pm.expect(n.incident_id).to.eql(Number(pm.environment.get('incident_id')));pm.expect(n.analyst_id).to.eql(Number(pm.environment.get('analyst_id')));pm.expect(n.created_at).to.match(/Z$/);});",
+                  "if(pm.response.code===201)pm.environment.set('note_id',String(pm.response.json().note.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-16 Retrieve incident including investigation note",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required updated retrieval: show notes attached to the incident and explain one-to-many note relationship. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Created note returned',()=>pm.expect(pm.response.json().notes.map(n=>n.id)).to.include(Number(pm.environment.get('note_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-17 Advance to Mitigated",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required lifecycle evidence: advance to Mitigated; show the changed database status. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Mitigated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected current status',()=>pm.expect(pm.response.json().incident.status).to.eql(\"Mitigated\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-18 Advance to Resolved",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required lifecycle evidence: advance to Resolved; show the changed database status. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected current status',()=>pm.expect(pm.response.json().incident.status).to.eql(\"Resolved\"));",
+                  "pm.test('Actual UTC resolution date',()=>pm.expect(pm.response.json().incident.resolved_at).to.match(/Z$/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IN-19 Advance to Closed",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/incidents/{{incident_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required lifecycle evidence: advance to Closed; show the changed database status. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Closed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('incident_id')||'')||pm.environment.get('incident_id')!==pm.environment.get('created_incident_id'))throw new Error('Run disposable incident creation first; never substitute a real incident ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Expected current status',()=>pm.expect(pm.response.json().incident.status).to.eql(\"Closed\"));",
+                  "pm.test('Actual UTC resolution date',()=>pm.expect(pm.response.json().incident.resolved_at).to.match(/Z$/));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,942 @@
+{
+  "info": {
+    "_postman_id": "f147c163-9280-483a-9840-0e145f6b3e75",
+    "name": "EECE 435L Sprint 1 - Asset Management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Report-focused Service 2 collection: 19 requests (4 prepared-account logins and 15 evidence requests). Select Service 2 - Ready Local (PRIVATE), imported from instance/postman/Asset-Management.ready.local.postman_environment.json. Use the original project and backend on port 5000. Run AM-01 through AM-19 in order. Two disposable assets are created; only the captured primary asset is deleted. JWTs and IDs are captured automatically. Capture before-update evidence at AM-08, after-update at AM-09, and deletion/history at AM-16 through AM-19. Other validation/role/JWT edge cases remain in local pytest. Keep populated environments private.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(!pm.environment.get('base_url'))throw new Error('Select the prepared private Service 2 environment');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function inspect(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);inspect(x[k]);});}inspect(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Login prepared local accounts",
+      "item": [
+        {
+          "name": "AM-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authenticate Security Administrator; automatically capture JWT. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Import and select the prepared private Service 2 environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Administrator\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Security Administrator\")pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authenticate Security Analyst; automatically capture JWT. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Import and select the prepared private Service 2 environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Analyst\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Security Analyst\")pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authenticate Auditor; automatically capture JWT. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Import and select the prepared private Service 2 environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Auditor\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Auditor\")pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authenticate Regular Employee/User; automatically capture JWT. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Import and select the prepared private Service 2 environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Regular Employee/User\"));",
+                  "if(pm.response.code===200 && pm.response.json().role===\"Regular Employee/User\")pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create multiple assets",
+      "item": [
+        {
+          "name": "AM-05 Create server with owner and department",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create first asset, optional OS/location, owner/department relationships, criticality and default Active status. Expected HTTP 201. Database evidence: Show inserted asset, safe owner fields, Department and creation history.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{primary_asset_name}}\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"{{primary_asset_ip}}\",\n  \"operating_system\": \"Ubuntu 24.04\",\n  \"department\": \"{{asset_department}}\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{owner_id}},\n  \"location\": \"Lab A\",\n  \"criticality\": \"High\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('asset_suffix',suffix);",
+                  "pm.environment.set('primary_asset_name','AM Server '+suffix);",
+                  "pm.environment.set('updated_asset_name','AM Updated Server '+suffix);",
+                  "pm.environment.set('secondary_asset_name','AM Database '+suffix);",
+                  "pm.environment.set('asset_department','AM Security '+suffix);",
+                  "pm.environment.set('updated_department','AM Response '+suffix);",
+                  "pm.environment.set('primary_asset_ip','198.18.'+parseInt(suffix.slice(0,2),16)+'.'+(parseInt(suffix.slice(2,4),16)%250+1));",
+                  "['asset_id','created_asset_id','secondary_asset_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete asset and real relationships',()=>{const a=pm.response.json().asset;pm.expect(a).to.include.all.keys('id','name','asset_type','ip_address','operating_system','department','department_id','owner','owner_id','location','criticality','status');pm.expect(a.department_id).to.be.a('number');pm.expect(a.owner_id).to.eql(Number(pm.environment.get('owner_id')));});",
+                  "pm.test('Default Active status',()=>pm.expect(pm.response.json().asset.status).to.eql('Active'));",
+                  "if(pm.response.code===201){pm.environment.set('asset_id',String(pm.response.json().asset_id));pm.environment.set('created_asset_id',String(pm.response.json().asset_id));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-06 Create database",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Create varied assets required for multiple-creation and search evidence. Expected HTTP 201. Database evidence: Show all three new Asset rows and their relationships.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secondary_asset_name}}\",\n  \"asset_type\": \"Database\",\n  \"ip_address\": \"198.51.100.181\",\n  \"operating_system\": null,\n  \"department\": \"{{asset_department}}\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{owner_id}},\n  \"location\": \"Lab A\",\n  \"criticality\": \"Medium\",\n  \"status\": \"Active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Complete asset and real relationships',()=>{const a=pm.response.json().asset;pm.expect(a).to.include.all.keys('id','name','asset_type','ip_address','operating_system','department','department_id','owner','owner_id','location','criticality','status');pm.expect(a.department_id).to.be.a('number');pm.expect(a.owner_id).to.eql(Number(pm.environment.get('owner_id')));});",
+                  "if(pm.response.code===201)pm.environment.set('secondary_asset_id',String(pm.response.json().asset_id));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Validation and authentication",
+      "item": [
+        {
+          "name": "AM-07 Reject invalid IP address",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "IP address format validation. Expected HTTP 400. Database evidence: No new asset or history row.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{primary_asset_name}}\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"999.999.0.1\",\n  \"operating_system\": \"Ubuntu 24.04\",\n  \"department\": \"{{asset_department}}\",\n  \"owner\": \"{{owner_name}}\",\n  \"owner_id\": {{owner_id}},\n  \"location\": \"Lab A\",\n  \"criticality\": \"High\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Retrieve and update",
+      "item": [
+        {
+          "name": "AM-08 Analyst retrieves existing asset before update",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "API 5 existing asset lookup, permitted Analyst read, and before-update evidence. Expected HTTP 200. Database evidence: Capture same Asset row BEFORE update."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Existing asset before values',()=>{const a=pm.response.json();pm.expect(a.id).to.eql(Number(pm.environment.get('asset_id')));pm.expect(a.criticality).to.eql('High');pm.expect(a.status).to.eql('Active');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-09 Administrator updates all required asset fields",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Update name, owner, department, criticality, status, OS and location. Expected HTTP 200. Database evidence: Capture same row AFTER update, new Department FK, and updated history.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{updated_asset_name}}\",\n  \"owner\": \"{{new_owner_name}}\",\n  \"owner_id\": {{new_owner_id}},\n  \"department\": \"{{updated_department}}\",\n  \"criticality\": \"Critical\",\n  \"status\": \"Under Maintenance\",\n  \"operating_system\": \"Ubuntu 24.04 LTS\",\n  \"location\": \"Lab B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Updated fields and relationships',()=>{const a=pm.response.json().asset;pm.expect(a.name).to.eql(pm.environment.get('updated_asset_name'));pm.expect(a.owner_id).to.eql(Number(pm.environment.get('new_owner_id')));pm.expect(a.department).to.eql(pm.environment.get('updated_department'));pm.expect(a.department_id).to.be.a('number');pm.expect(a.criticality).to.eql('Critical');pm.expect(a.status).to.eql('Under Maintenance');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-10 Auditor retrieves all assets",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Retrieve all assets as a JSON array including criticality and status; Auditor read-only access. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Array includes both created assets',()=>{const a=pm.response.json();pm.expect(a).to.be.an('array');const ids=a.map(x=>x.id);['asset_id','secondary_asset_id'].forEach(k=>pm.expect(ids).to.include(Number(pm.environment.get(k))));a.forEach(x=>pm.expect(x).to.include.all.keys('criticality','status','department_id'));});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Five required search criteria",
+      "item": [
+        {
+          "name": "AM-11 Search by name",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/search?name={{updated_asset_name}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Search assets by name; explain why the returned records match. Expected HTTP 200. Database evidence: Show matching records if requested."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Search includes expected asset',()=>{pm.expect(pm.response.json()).to.be.an('array');pm.expect(pm.response.json().map(a=>a.id)).to.include(Number(pm.environment.get('asset_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-12 Search by type",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/search?asset_type=Server",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Search assets by type; explain why the returned records match. Expected HTTP 200. Database evidence: Show matching records if requested."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Search includes expected asset',()=>{pm.expect(pm.response.json()).to.be.an('array');pm.expect(pm.response.json().map(a=>a.id)).to.include(Number(pm.environment.get('asset_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-13 Search by IP address",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/search?ip_address={{primary_asset_ip}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Search assets by IP address; explain why the returned records match. Expected HTTP 200. Database evidence: Show matching records if requested."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Search includes expected asset',()=>{pm.expect(pm.response.json()).to.be.an('array');pm.expect(pm.response.json().map(a=>a.id)).to.include(Number(pm.environment.get('asset_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-14 Search by department",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/search?department={{updated_department}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Search assets by department; explain why the returned records match. Expected HTTP 200. Database evidence: Show matching records if requested."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Search includes expected asset',()=>{pm.expect(pm.response.json()).to.be.an('array');pm.expect(pm.response.json().map(a=>a.id)).to.include(Number(pm.environment.get('asset_id')));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-15 Search by criticality",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/search?criticality=Critical",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Search assets by criticality; explain why the returned records match. Expected HTTP 200. Database evidence: Show matching records if requested."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Search includes expected asset',()=>{pm.expect(pm.response.json()).to.be.an('array');pm.expect(pm.response.json().map(a=>a.id)).to.include(Number(pm.environment.get('asset_id')));});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Authorization deletion and retained history",
+      "item": [
+        {
+          "name": "AM-16 Employee deletion denied",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required unauthorized deletion evidence: Regular Employee cannot delete assets. Expected HTTP 403. The asset remains unchanged."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-17 Administrator deletes disposable asset",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required successful authorized deletion evidence, using the same target. Expected HTTP 200. Database evidence: Asset row absent; other assets, owner, departments and history remain."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Deleted asset ID',()=>pm.expect(pm.response.json().asset_id).to.eql(Number(pm.environment.get('asset_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-18 Deleted asset ID returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required nonexistent/invalid asset ID lookup; reuse the actual deleted ID. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Meaningful error',()=>pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AM-19 Administrator retrieves history after deletion",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/assets/{{asset_id}}/history",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Administrator asset history includes creation, update and deletion with actor, UTC time and changes after deletion. Expected HTTP 200. Database evidence: Show AssetHistory rows for this asset; history is not Service 5 audit logging."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!/^[0-9]+$/.test(pm.environment.get('asset_id')||'')||pm.environment.get('asset_id')!==pm.environment.get('created_asset_id'))throw new Error('Run disposable asset creation first; never substitute a real asset ID');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Full retained history',()=>{const h=pm.response.json().history;pm.expect(h.map(e=>e.action)).to.eql(['created','updated','deleted']);h.forEach(e=>{pm.expect(e.timestamp).to.match(/Z$/);pm.expect(e.user_id).to.be.a('number');pm.expect(e.changes).to.be.an('object');});pm.expect(h[1].changes.criticality).to.eql({before:'High',after:'Critical'});});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

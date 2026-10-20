@@ -1,0 +1,758 @@
+{
+  "info": {
+    "_postman_id": "b9568052-61e6-4843-abec-dd497d614615",
+    "name": "EECE 435L Sprint 1 - Security Reports",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "16 ordered requests: seven prerequisites (four role logins, two disposable distinct Threats, actual failed login), five successful report APIs, explicit pending vulnerability dependency (503), and three auth/role checks. Read-only report assertions compare actual existing source APIs using pm.sendRequest. No Service 7 implementation or successful vulnerability evidence is claimed. Main activation waits until Service 5 screenshots are safely paused. Use the PRIVATE ready environment; do not share credentials. Scripts capture JWTs/IDs and unique sample values automatically.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Existing role logins and disposable data",
+      "item": [
+        {
+          "name": "SR-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Prerequisite only. Successful login also generates a real audit activity. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Select the private ready Reports environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Administrator\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Administrator\")pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-02 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Prerequisite only. Successful login also generates a real audit activity. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Select the private ready Reports environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Auditor\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Auditor\")pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-03 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Prerequisite only. Successful login also generates a real audit activity. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Select the private ready Reports environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Security Analyst\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Security Analyst\")pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Prerequisite only. Successful login also generates a real audit activity. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Select the private ready Reports environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql(\"Regular Employee/User\"));",
+                  "if(pm.response.code===200&&pm.response.json().role===\"Regular Employee/User\")pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-05 Add Medium Domain for threat report",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required different-type/severity Threat data prerequisite. Creates a fresh reserved test domain without modifying existing records. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"Domain\",\n  \"threat_value\": \"{{report_domain}}\",\n  \"description\": \"Disposable report-verification domain scenario; not an observed real attack.\",\n  \"severity\": \"Medium\",\n  \"source\": \"Local Report Verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');pm.environment.set('report_suffix',s);",
+                  "pm.environment.set('report_domain','sr-'+s+'.example.test');pm.environment.set('report_hash',s+s);",
+                  "['report_threat_id','report_hash_threat_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201)pm.environment.set('report_threat_id',pm.response.json().threat_id);",
+                  "pm.test('Medium Domain stored',()=>{const x=pm.response.json().threat;pm.expect(x.threat_type).to.eql('Domain');pm.expect(x.severity).to.eql('Medium');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-06 Add Critical File Hash for threat report",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Second distinct Threat type/severity for required report evidence. A format-valid disposable test string, not claimed malware intelligence. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"threat_type\": \"File Hash\",\n  \"threat_value\": \"{{report_hash}}\",\n  \"description\": \"Disposable SHA-256-shaped format-only test indicator illustrating a Critical report category, not a real malware finding.\",\n  \"severity\": \"Critical\",\n  \"source\": \"Local Report Verification\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201)pm.environment.set('report_hash_threat_id',pm.response.json().threat_id);",
+                  "pm.test('Critical hash stored',()=>{const x=pm.response.json().threat;pm.expect(x.threat_type).to.eql('File Hash');pm.expect(x.severity).to.eql('Critical');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-07 Generate failed-login activity",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Generate an actual LOGIN_FAILURE alongside the successful login and Threat modification activities. Expected HTTP 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{report_bad_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('report_bad_password','intentionally-wrong-'+pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Real failed authentication',()=>pm.expect(pm.response.json().error).to.eql('Invalid credentials'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Generate reports and compare actual sources",
+      "item": [
+        {
+          "name": "SR-08 Administrator generates security summary",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/summary",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Security overview aggregated via five HTTP APIs. Scripts compare current API counts; use a quiet database for screenshot/SQL comparison. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Actual generated-at timestamp',()=>pm.expect(pm.response.json().generated_at).to.match(/Z$/));",
+                  "const r=pm.response.json();pm.test('Required overview fields',()=>pm.expect(r).to.include.keys('users','assets','incidents','threats','open_incidents','critical_threats','recent_security_activities'));",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/users',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual users API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json().users;pm.expect(r.users).to.eql(rows.length);});});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/assets',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual assets API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.assets).to.eql(rows.length);});});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/incidents',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual incidents API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.incidents).to.eql(rows.length);pm.expect(r.open_incidents).to.eql(rows.filter(x=>x.status==='Open').length);});});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/threats',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual threats API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.threats).to.eql(rows.length);pm.expect(r.critical_threats).to.eql(rows.filter(x=>x.severity==='Critical').length);});});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/logs',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual logs API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.recent_security_activities.length).to.eql(Math.min(10,rows.length));});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-09 Auditor generates incident report",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/incidents",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required totals and severity/status distributions with Auditor access. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Actual generated-at timestamp',()=>pm.expect(pm.response.json().generated_at).to.match(/Z$/));",
+                  "const r=pm.response.json();pm.test('Distribution totals reconcile',()=>{pm.expect(Object.values(r.incidents_by_severity).reduce((a,b)=>a+b,0)).to.eql(r.total_incidents);pm.expect(Object.values(r.incidents_by_status).reduce((a,b)=>a+b,0)).to.eql(r.total_incidents);});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/incidents',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('auditor_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual incidents API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.total_incidents).to.eql(rows.length);Object.entries(r.incidents_by_severity).forEach(([k,v])=>pm.expect(v).to.eql(rows.filter(x=>x.severity===k).length));Object.entries(r.incidents_by_status).forEach(([k,v])=>pm.expect(v).to.eql(rows.filter(x=>x.status===k).length));});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-10 Administrator generates asset report",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/assets",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required Asset total, Critical count and type distribution; no asset modifications. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Actual generated-at timestamp',()=>pm.expect(pm.response.json().generated_at).to.match(/Z$/));",
+                  "const r=pm.response.json();",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/assets',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('admin_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual assets API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.total_assets).to.eql(rows.length);pm.expect(r.critical_assets).to.eql(rows.filter(x=>x.criticality==='Critical').length);Object.entries(r.assets_by_type).forEach(([k,v])=>pm.expect(v).to.eql(rows.filter(x=>x.asset_type===k).length));});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-11 Auditor generates threat report",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/threats",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required Threat type/severity groups and recent added indicators, including SR-05/06. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Actual generated-at timestamp',()=>pm.expect(pm.response.json().generated_at).to.match(/Z$/));",
+                  "const r=pm.response.json();pm.test('New distinct indicators included',()=>{['report_threat_id','report_hash_threat_id'].forEach(k=>pm.expect(r.recent_threats.map(x=>x.id)).to.include(Number(pm.environment.get(k))));});",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/threats',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('auditor_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual threats API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.total_threats).to.eql(rows.length);Object.entries(r.threats_by_severity).forEach(([k,v])=>pm.expect(v).to.eql(rows.filter(x=>x.severity===k).length));Object.entries(r.threats_by_type).forEach(([k,v])=>pm.expect(v).to.eql(rows.filter(x=>x.threat_type===k).length));pm.expect(r.recent_threats.length).to.eql(Math.min(10,rows.length));});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-12 Auditor generates activity report",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/activity",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required actual audit totals, successful+failed login attempts, failure count and most frequent recorded actions. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Actual generated-at timestamp',()=>pm.expect(pm.response.json().generated_at).to.match(/Z$/));",
+                  "const r=pm.response.json();",
+                  "pm.sendRequest({url:pm.environment.get('base_url')+'/Fatima-Bazzoun-Zeina/logs',method:'GET',header:{Authorization:'Bearer '+pm.environment.get('auditor_token'),Accept:'application/json'}},(err,res)=>{pm.test('Report matches actual logs API',()=>{pm.expect(err).to.equal(null);pm.expect(res.code).to.eql(200);const rows=res.json();pm.expect(r.total_user_activities).to.eql(rows.length);pm.expect(r.login_attempts).to.eql(rows.filter(x=>['LOGIN_SUCCESS','LOGIN_FAILURE'].includes(x.action)).length);pm.expect(r.failed_login_attempts).to.eql(rows.filter(x=>x.action==='LOGIN_FAILURE').length);const counts=new Map();rows.forEach(x=>counts.set(x.action,(counts.get(x.action)||0)+1));r.most_performed_actions.forEach(x=>pm.expect(x.count).to.eql(counts.get(x.action)));});});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Vulnerability report and access-control evidence",
+      "item": [
+        {
+          "name": "SR-13 Administrator generates vulnerability report",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/vulnerabilities",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Generate the implemented Service 7 vulnerability aggregate through the real source API. Expected HTTP 200. Counts depend on actual database findings; zero is valid only when the source successfully returns no findings. This packaged request has not been executed in this documentation batch."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Vulnerability report has coherent real aggregates', () => {",
+                  "  const x = pm.response.json();",
+                  "  pm.expect(x.generated_at).to.be.a('string');",
+                  "  pm.expect(x.total_vulnerabilities).to.be.a('number');",
+                  "  pm.expect(x.total_vulnerabilities).to.be.at.least(0);",
+                  "  pm.expect(x.vulnerabilities_by_severity).to.have.all.keys('Low','Medium','High','Critical');",
+                  "  pm.expect(x.vulnerabilities_by_status).to.have.all.keys('Open','Under Investigation','In Progress','Resolved','Closed');",
+                  "  for (const groups of [x.vulnerabilities_by_severity,x.vulnerabilities_by_status]) {",
+                  "    Object.values(groups).forEach(n => { pm.expect(n).to.be.a('number'); pm.expect(Number.isInteger(n)).to.eql(true); pm.expect(n).to.be.at.least(0); });",
+                  "    pm.expect(Object.values(groups).reduce((a,b) => a+b,0)).to.eql(x.total_vulnerabilities);",
+                  "  }",
+                  "  pm.expect(x.critical_vulnerabilities).to.eql(x.vulnerabilities_by_severity.Critical);",
+                  "  pm.expect(x).not.to.have.property('source');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-14 Analyst cannot generate reports",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/summary",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required role boundary: Analysts have no report-generation permission without explicit authorization. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Permission denied',()=>pm.expect(pm.response.json().error).to.include('Forbidden'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-15 Employee cannot generate reports",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/summary",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Regular employees cannot access reports. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Permission denied',()=>pm.expect(pm.response.json().error).to.include('Forbidden'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SR-16 Report without JWT is rejected",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/reports/summary",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Protected report rejects absent JWT before calling any source API. Expected HTTP 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Authentication required',()=>pm.expect(pm.response.json().error).to.include('Authentication'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

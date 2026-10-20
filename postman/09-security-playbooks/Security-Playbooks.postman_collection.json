@@ -1,0 +1,1061 @@
+{
+  "info": {
+    "_postman_id": "e2dfb42c-7d0f-4c28-b8fc-aa3c7fb595b0",
+    "name": "EECE 435L Sprint 1 - Security Playbooks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "20 ordered requests = four existing-role logins +16 distinct evidence cases. Exactly six assignment APIs; two disposable playbooks, two actions inserted out of order but returned sorted, GET-all doubles as before evidence, GET-specific doubles as completed/history evidence, missing GET verifies deletion. Four separate transitions show both steps in Pending -> In Progress -> Completed order. No actual shell/network remediation occurs. Run only after approved Service 9 migration/restart. Select private ready environment; credentials prepared, JWTs/IDs captured automatically. Only captured fresh IDs are mutated/deleted. Retain secondary Playbook/Users/Notifications and immutable execution history. No student screenshots claimed.\n\nPortable export: import the adjacent example environment, then supply local credentials/setup values as explained in postman/README.md. No real credentials or tokens are included. Requests have not been executed as part of this packaging batch."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('JSON response',()=>pm.response.to.be.json);",
+          "pm.test('No credentials disclosed',()=>{function check(x){if(!x||typeof x!=='object')return;Object.keys(x).forEach(k=>{pm.expect(['password','password_hash','JWT_SECRET_KEY']).not.to.include(k);check(x[k]);});}check(pm.response.json());});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Existing role logins",
+      "item": [
+        {
+          "name": "PB-01 Login admin",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse existing verified Active account; do not register/reset real users. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('admin_token');",
+                  "if(!pm.environment.get('admin_username')||!pm.environment.get('admin_password'))throw new Error('Select the private ready Playbook environment');",
+                  "const suffix=pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');pm.environment.set('primary_playbook_name','PB High '+suffix);pm.environment.set('secondary_playbook_name','PB Low '+suffix);['playbook_id','created_playbook_id','secondary_playbook_id','action_id','created_action_id','second_action_id','created_second_action_id'].forEach(k=>pm.environment.unset(k));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Security Administrator'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Security Administrator')pm.environment.set('admin_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-02 Login analyst",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse existing verified Active account; do not register/reset real users. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('analyst_token');",
+                  "if(!pm.environment.get('analyst_username')||!pm.environment.get('analyst_password'))throw new Error('Select the private ready Playbook environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Security Analyst'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Security Analyst')pm.environment.set('analyst_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-03 Login auditor",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse existing verified Active account; do not register/reset real users. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('auditor_token');",
+                  "if(!pm.environment.get('auditor_username')||!pm.environment.get('auditor_password'))throw new Error('Select the private ready Playbook environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Auditor'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Auditor')pm.environment.set('auditor_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-04 Login employee",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Setup only: reuse existing verified Active account; do not register/reset real users. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('employee_token');",
+                  "if(!pm.environment.get('employee_username')||!pm.environment.get('employee_password'))throw new Error('Select the private ready Playbook environment');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct role',()=>pm.expect(pm.response.json().role).to.eql('Regular Employee/User'));",
+                  "if(pm.response.code===200&&pm.response.json().role==='Regular Employee/User')pm.environment.set('employee_token',pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Create playbooks and ordered actions",
+      "item": [
+        {
+          "name": "PB-05 Create High phishing playbook",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "First disposable Playbook; creator and creation timestamp are actual authenticated/server values. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{primary_playbook_name}}\",\n  \"description\": \"Disposable ordered workflow demonstration; no real response action is executed.\",\n  \"incident_category\": \"Phishing\",\n  \"severity\": \"High\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('High Playbook initialized',()=>{const p=pm.response.json().playbook;pm.expect(p.severity).to.eql('High');pm.expect(p.actions).to.eql([]);pm.expect(p.created_at).to.match(/Z$/);});",
+                  "if(pm.response.code===201){pm.environment.set('playbook_id',pm.response.json().playbook_id);pm.environment.set('created_playbook_id',pm.response.json().playbook_id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-06 Create Low malware playbook",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Second disposable Playbook demonstrates a different category/severity. Retain it after deleting only the primary. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secondary_playbook_name}}\",\n  \"description\": \"Second disposable exercise; database evidence only.\",\n  \"incident_category\": \"Malware\",\n  \"severity\": \"Low\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Different category and severity',()=>{const p=pm.response.json().playbook;pm.expect(p.incident_category).to.eql('Malware');pm.expect(p.severity).to.eql('Low');});",
+                  "if(pm.response.code===201)pm.environment.set('secondary_playbook_id',pm.response.json().playbook_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-07 Administrator adds step two first",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}/actions",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Insert step 2 before step 1 to demonstrate retrieval ordering, not insertion ordering. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_description\": \"Document the disposable exercise after review.\",\n  \"step_number\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('Pending unassigned second step',()=>{const a=pm.response.json().action;pm.expect(a.step_number).to.eql(2);pm.expect(a.status).to.eql('Pending');pm.expect(a.assigned_user_id).to.eql(null);pm.expect(a.completed_at).to.eql(null);});",
+                  "if(pm.response.code===201){pm.environment.set('second_action_id',pm.response.json().action_id);pm.environment.set('created_second_action_id',pm.response.json().action_id);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-08 Analyst adds step one",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}/actions",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The explicit role matrix allows Analysts to add actions. Capture first-step ID and show both action rows. Expected HTTP 201.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action_description\": \"Review the disposable exercise evidence.\",\n  \"step_number\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201',()=>pm.response.to.have.status(201));",
+                  "pm.test('First Pending action',()=>{const a=pm.response.json().action;pm.expect(a.step_number).to.eql(1);pm.expect(a.status).to.eql('Pending');});",
+                  "if(pm.response.code===201){pm.environment.set('action_id',pm.response.json().action_id);pm.environment.set('created_action_id',pm.response.json().action_id);}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Retrieve and validate",
+      "item": [
+        {
+          "name": "PB-09 Auditor retrieves all playbooks before execution",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required GET-all also supplies before-execution evidence: both playbooks, ordered Pending steps, no completion timestamps. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Both playbooks and sorted Pending steps',()=>{const a=pm.response.json();pm.expect(a).to.be.an('array');pm.expect(a.some(p=>p.id===Number(pm.environment.get('secondary_playbook_id')))).to.eql(true);const p=a.find(p=>p.id===Number(pm.environment.get('playbook_id')));pm.expect(p.actions.map(a=>a.step_number)).to.eql([1,2]);p.actions.forEach(a=>{pm.expect(a.status).to.eql('Pending');pm.expect(a.completed_at).to.eql(null);});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-10 Reject invalid playbook severity",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Representative required invalid-input evidence; exhaustive malformed/required/duplicate-step cases stay in pytest. Expected HTTP 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Invalid disposable playbook\",\n  \"description\": \"This must not be inserted.\",\n  \"incident_category\": \"Phishing\",\n  \"severity\": \"Urgent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Validation explanation',()=>pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-11 Analyst cannot start step two early",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/actions/{{second_action_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Order validation: lower step is still Pending, so no state/history/assignment notification should commit. Expected HTTP 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\",\n  \"assigned_user_id\": {{analyst_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');",
+                  "if(!pm.environment.get('second_action_id')||String(pm.environment.get('second_action_id'))!==String(pm.environment.get('created_second_action_id')))throw new Error('Run PB-07 first; use only its captured Action');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 409',()=>pm.response.to.have.status(409));",
+                  "pm.test('Ordering explanation',()=>pm.expect(pm.response.json().error).to.include('lower-numbered'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Ordered execution and retained history",
+      "item": [
+        {
+          "name": "PB-12 Administrator assigns and starts step one",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/actions/{{action_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Assign the existing Active Analyst, record actual execution history, and generate an in-app System Notification. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\",\n  \"assigned_user_id\": {{analyst_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');",
+                  "if(!pm.environment.get('action_id')||String(pm.environment.get('action_id'))!==String(pm.environment.get('created_action_id')))throw new Error('Run PB-08 first; use only its captured Action');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Assignment and In Progress',()=>{const a=pm.response.json().action;pm.expect(a.status).to.eql('In Progress');pm.expect(a.assigned_user_id).to.eql(Number(pm.environment.get('analyst_id')));pm.expect(a.completed_at).to.eql(null);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-13 Analyst completes step one",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/actions/{{action_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Progress In Progress to Completed; server records real UTC completion time. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');",
+                  "if(!pm.environment.get('action_id')||String(pm.environment.get('action_id'))!==String(pm.environment.get('created_action_id')))throw new Error('Run PB-08 first; use only its captured Action');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Real completion timestamp',()=>{const a=pm.response.json().action;pm.expect(a.status).to.eql('Completed');pm.expect(a.completed_at).to.match(/Z$/);pm.expect(Date.parse(a.completed_at)).to.be.at.least(Date.parse(a.created_at));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-14 Analyst assigns and starts step two",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/actions/{{second_action_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Previously rejected step can start now that lower step is Completed. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"In Progress\",\n  \"assigned_user_id\": {{analyst_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');",
+                  "if(!pm.environment.get('second_action_id')||String(pm.environment.get('second_action_id'))!==String(pm.environment.get('created_second_action_id')))throw new Error('Run PB-07 first; use only its captured Action');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Second step allowed after first',()=>pm.expect(pm.response.json().action.status).to.eql('In Progress'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-15 Analyst completes step two",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/actions/{{second_action_id}}/status",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Finish ordered workflow; retain actual assignment/completion history. Expected HTTP 200.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');",
+                  "if(!pm.environment.get('second_action_id')||String(pm.environment.get('second_action_id'))!==String(pm.environment.get('created_second_action_id')))throw new Error('Run PB-07 first; use only its captured Action');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Second completion',()=>{const a=pm.response.json().action;pm.expect(a.status).to.eql('Completed');pm.expect(a.completed_at).to.match(/Z$/);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-16 Auditor retrieves completed playbook and history",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required existing-detail API also supplies after-execution evidence: sorted Completed actions and six CREATED/UPDATED snapshots. Compare DB before/after. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Ordered completed actions and retained history',()=>{const p=pm.response.json();pm.expect(p.actions.map(a=>a.step_number)).to.eql([1,2]);p.actions.forEach(a=>{pm.expect(a.status).to.eql('Completed');pm.expect(a.assigned_user_id).to.eql(Number(pm.environment.get('analyst_id')));pm.expect(a.completed_at).to.match(/Z$/);});pm.expect(p.action_history).to.have.lengthOf(6);pm.expect(p.action_history.filter(h=>h.event==='CREATED')).to.have.lengthOf(2);pm.expect(p.action_history.filter(h=>h.event==='UPDATED')).to.have.lengthOf(4);p.action_history.forEach(h=>{pm.expect(h.user_id).to.be.a('number');pm.expect(h.timestamp).to.match(/Z$/);pm.expect(h.changes).to.have.keys('playbook','before','after');});});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Deletion and authentication",
+      "item": [
+        {
+          "name": "PB-17 Employee cannot delete playbook",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required unauthorized deletion: valid Employee JWT gives no Playbook access. Expected HTTP 403."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403',()=>pm.response.to.have.status(403));",
+                  "pm.test('Role denial',()=>pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-18 Administrator deletes disposable playbook",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Delete only captured primary and its child actions. Execution history and audit survive; secondary/User/Notification records stay. Expected HTTP 200."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.environment.get('playbook_id')||String(pm.environment.get('playbook_id'))!==String(pm.environment.get('created_playbook_id')))throw new Error('Run PB-05 first; use only its disposable Playbook');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200',()=>pm.response.to.have.status(200));",
+                  "pm.test('Correct deleted ID and retention explanation',()=>{pm.expect(pm.response.json().playbook_id).to.eql(Number(pm.environment.get('created_playbook_id')));pm.expect(pm.response.json().message).to.include('history retained');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-19 Auditor retrieves deleted playbook",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{playbook_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Required invalid Playbook ID evidence doubles as deletion verification. Retained history is inspected through read-only SQL, not an invented endpoint. Expected HTTP 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404',()=>pm.response.to.have.status(404));",
+                  "pm.test('Not found',()=>pm.expect(pm.response.json().error).to.eql('Playbook not found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PB-20 Missing JWT cannot retrieve remaining playbook",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/playbooks/{{secondary_playbook_id}}",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Authentication denial against a real existing secondary Playbook, distinct from role denial and missing resource. Expected HTTP 401."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401',()=>pm.response.to.have.status(401));",
+                  "pm.test('Authentication explanation',()=>pm.expect(pm.response.json().error).to.eql('Authentication required'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

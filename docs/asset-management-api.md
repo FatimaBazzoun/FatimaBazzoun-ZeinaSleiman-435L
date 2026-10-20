@@ -1,106 +1,63 @@
-# Asset Management API
+# Asset Management Service
 
-Service 2 manages organizational assets that may be affected by security
-incidents. The implementation retains the existing student-prefixed API and
-also provides assignment-style compatibility aliases.
+## Purpose and assignment scope
 
-| Preferred student-owned URL | Compatibility alias |
-| --- | --- |
-| `/Fatima-Bazzoun-Zeina/assets` | `/assets` |
-| `/Fatima-Bazzoun-Zeina/assets/{id}` | `/assets/{id}` |
-| `/Fatima-Bazzoun-Zeina/assets/search` | `/assets/search` |
+Service 2 manages organizational assets that can be affected by security
+incidents. This document describes the implemented API contract and database
+design required by the assignment. It is not execution evidence or a finished
+report. Student screenshots and member attribution must come from actual work.
 
-Use the prefixed URLs in the assignment screenshots because the assignment's
-global rule requires the student's name in routes. The unprefixed aliases are
-present only because this batch explicitly requested the listed `/assets`
-routes as well.
+All owned routes use /Fatima-Bazzoun-Zeina. The existing /assets compatibility
+aliases remain working; no existing User or Asset route was removed.
+No extra Department-management or future-service endpoints were introduced.
 
-## Authentication and authorization
+## Required APIs
 
-Protected requests require a JWT obtained from the existing login endpoint:
+Paths below are relative to /Fatima-Bazzoun-Zeina.
 
-```http
-Authorization: Bearer <access_token>
-```
+| Assignment API | Method and path | Authorized roles | Success |
+| --- | --- | --- | --- |
+| 1 Add asset | POST /assets | Security Administrator | 201: message, asset_id, asset |
+| 2 Update asset | PUT /assets/{id} | Security Administrator | 200: message, asset_id, asset |
+| 3 Delete asset | DELETE /assets/{id} | Security Administrator | 200: message, asset_id |
+| 4 Retrieve all | GET /assets | Administrator, Auditor | 200: Asset JSON array |
+| 5 Retrieve specific | GET /assets/{id} | Administrator, Analyst, Auditor | 200: Asset object |
+| 6 Search | GET /assets/search | Administrator, Analyst, Auditor | 200: matching Asset array |
+| Global administrator history requirement | GET /assets/{id}/history | Security Administrator | 200: asset_id, history |
 
-The `require_asset_roles` decorator verifies the JWT, resolves the user from
-the database, requires `account_status == "Active"`, then checks the user role.
-Missing, malformed, and expired tokens return `401`; authenticated roles
-without the needed permission return `403`.
-
-| Operation | Administrator | Analyst | Auditor | Regular Employee/User |
-| --- | --- | --- | --- | --- |
-| Create asset | Yes | No | No | No |
-| Update asset | Yes | No | No | No |
-| Delete asset | Yes | No | No | No |
-| Retrieve all assets | Yes | No | Yes | No |
-| Retrieve one asset | Yes | Yes | Yes | No |
-| Search assets | Yes | Yes | Yes | No |
-| View asset history | Yes | No | No | No |
+Regular Employees have no Asset Management access. Auditors are read-only.
+JWT Bearer authentication identifies the current User; the account must be
+Active and its current role must allow the requested operation.
+Role changes take effect on subsequent requests without issuing a new token.
+Passwords are hashed by the existing User service; no credentials are returned
+by Asset endpoints.
 
 ## Asset fields and validation
 
-Every Asset response contains:
+Asset objects contain id, name, asset_type, ip_address, operating_system,
+department, department_id, owner, owner_id, location, criticality and status.
 
-```json
-{
-  "id": 1,
-  "name": "SOC Application Server",
-  "asset_type": "Server",
-  "ip_address": "198.51.100.10",
-  "operating_system": "Ubuntu 24.04",
-  "department": "Security Operations",
-  "owner": "Administrator",
-  "owner_id": 2,
-  "location": "Data Center A",
-  "criticality": "High",
-  "status": "Active"
-}
-```
+Create requires name, asset_type, ip_address, department, owner and criticality.
+Status defaults to Active. OS/location are optional and accept null, preserving
+existing requests and the assignment's create-required field list.
 
-Required on creation: `name`, `asset_type`, `ip_address`, `department`,
-`owner`, and `criticality`. `operating_system` and `location` are optional so
-existing records and the assignment's original required POST information remain
-compatible. `status` is optional on creation and defaults to `Active`.
-
-| Field | Accepted values / rules |
+| Field | Rule |
 | --- | --- |
-| `asset_type` | `Server`, `Workstation`, `Database`, `Application`, `Network Device`, or `Cloud Resource` |
-| `ip_address` | Valid IPv4 or IPv6 address |
-| `criticality` | `Low`, `Medium`, `High`, or `Critical` |
-| `status` | `Active`, `Inactive`, or `Under Maintenance` |
-| Text fields | Non-empty strings within their database length; `operating_system` and `location` may be `null` to clear them on update |
-| `owner_id` | Optional positive integer referencing an existing User, or `null` to remove the relationship |
+| name, department, owner | Non-empty string, maximum 100 characters, no control characters |
+| operating_system, location | Same string rules when supplied, or null |
+| asset_type | Server, Workstation, Database, Application, Network Device, Cloud Resource |
+| ip_address | Valid IPv4 or IPv6, normalized using ipaddress |
+| criticality | Low, Medium, High, Critical |
+| status | Active, Inactive, Under Maintenance |
+| owner_id | Optional positive existing User ID, or null to unlink |
+| id, department_id | Server-managed; clients cannot assign them |
 
-Choices are normalized to their canonical spelling (for example, `critical`
-becomes `Critical`). Invalid JSON, missing required fields, unsupported fields,
-or invalid values return `400` with an `error` message.
+Fixed choices normalize to their canonical spelling. Criticality is stored as
+a validated string, not an unexplained numeric scale. Duplicate asset names/IPs
+are not prohibited by the assignment, so no extra uniqueness restriction is
+invented.
 
-## Ownership and future relationships
-
-The legacy `owner` text field remains for compatibility. An optional `owner_id`
-foreign key now provides the actual User relationship:
-
-- Supplying a valid `owner_id` on create/update sets the relationship and
-  returns the referenced user's full name as `owner`.
-- Without `owner_id`, the service links the asset only if the supplied owner
-  text uniquely matches a user's full name, username, or email.
-- Ambiguous or unmatched legacy owner text remains unchanged with
-  `owner_id: null`; the migration never guesses or rewrites existing records.
-
-There is no Department, Incident, or Vulnerability database model/table in the
-current project. `department` is therefore a validated Asset attribute, while
-incident and vulnerability foreign-key relationships must be added by their
-respective service owners when those models exist. No placeholder tables were
-invented in this batch.
-
-## APIs
-
-### 1. Create asset
-
-`POST /Fatima-Bazzoun-Zeina/assets`
-
-Administrator only. Example body:
+Example create request body (illustrative, not captured evidence):
 
 ```json
 {
@@ -109,159 +66,139 @@ Administrator only. Example body:
   "ip_address": "198.51.100.10",
   "operating_system": "Ubuntu 24.04",
   "department": "Security Operations",
-  "owner": "Administrator",
-  "owner_id": 2,
-  "location": "Data Center A",
-  "criticality": "High",
-  "status": "Active"
+  "owner": "An existing owner's username",
+  "location": "Lab A",
+  "criticality": "High"
 }
 ```
 
-Success: `201` with both the legacy `asset_id` and the complete `asset` object.
+The owner text is linked only if it uniquely identifies an existing User by
+username, full name or email. An explicit owner_id must reference a real User;
+supplied owner text must identify that same User. Unmatched/ambiguous legacy
+owner text remains intact with no guessed relationship.
 
-### 2. Update asset
+PUT accepts the mutable fields above. It supports all assignment-required
+changes: name, owner, department, criticality and status. OS/location, type and
+IP updates are also preserved from the existing implementation.
+Empty/no-op updates, unsupported fields and invalid JSON return 400.
 
-`PUT /Fatima-Bazzoun-Zeina/assets/{id}`
+## Search and JSON responses
 
-Administrator only. Supports every mutable Asset field except `id`, including
-the assignment-required name, owner, department, criticality, and status. It
-also validates type, IP address, operating system, location, and `owner_id`.
+At least one supported query parameter is required:
+name, asset_type, ip_address, department or criticality.
+Multiple filters use AND. Name/type/department use case-insensitive substring
+matching; percent and underscore are literal input, not SQL wildcards.
+IP and criticality use normalized exact matching. Repeated, blank, unsupported,
+overlong or invalid query values are rejected.
 
-Success: `200` with `message`, `asset_id`, and the complete updated `asset`.
+GET-all and search return JSON arrays, including [] for an empty result.
+GET-one returns one Asset object. POST/PUT wrap the Asset under asset and
+retain the existing asset_id/message fields. A successful DELETE returns
+message and asset_id, without deleting unrelated records.
 
-### 3. Delete asset
+History returns an object containing asset_id and history. Each entry has
+id, asset_id, action, timestamp (UTC ending Z), user_id and changes.
+Create stores after; update stores changed fields with before/after; delete
+stores before. History remains available when the Asset row has been deleted.
 
-`DELETE /Fatima-Bazzoun-Zeina/assets/{id}`
-
-Administrator only. Success: `200`. If a present or future related table
-prevents deletion through a foreign key, the operation rolls back and returns
-`409`; no related record is deleted as a side effect.
-
-### 4. Retrieve all assets
-
-`GET /Fatima-Bazzoun-Zeina/assets`
-
-Administrator and Auditor only. Success: `200` with a JSON array of complete
-Asset objects, including criticality and status.
-
-### 5. Retrieve one asset
-
-`GET /Fatima-Bazzoun-Zeina/assets/{id}`
-
-Administrator, Analyst, and Auditor only. Success: `200`; unknown IDs return
-`404` with `{"error": "Asset not found"}`.
-
-### 6. Search assets
-
-`GET /Fatima-Bazzoun-Zeina/assets/search`
-
-Administrator, Analyst, and Auditor only. At least one of these query
-parameters is required: `name`, `asset_type`, `ip_address`, `department`, or
-`criticality`. Multiple supported filters may be combined. Success: `200` with
-a JSON array; invalid/empty filters return `400`.
-
-### Additional assignment support: asset history
-
-`GET /Fatima-Bazzoun-Zeina/assets/{id}/history`
-
-Administrator only. Creation, update, and deletion each write an immutable
-record containing the action, UTC timestamp, authenticated user ID, and
-before/after change data. History is intentionally not foreign-key constrained
-to the Asset table, so it remains retrievable after deletion. If neither an
-asset nor history exists for the ID, the endpoint returns `404`.
-
-## Response codes
-
-| Code | Meaning |
+| HTTP | Meaning |
 | --- | --- |
-| `200` | Successful retrieve, search, update, delete, or history request |
-| `201` | Asset creation succeeded |
-| `400` | Invalid JSON, missing fields, unsupported field, invalid value, or invalid search filter |
-| `401` | Missing, invalid, or expired JWT; inactive/suspended account |
-| `403` | Authenticated role lacks permission |
-| `404` | Asset or history target does not exist |
-| `409` | A related record prevents asset deletion |
+| 200 / 201 | Successful operation / asset creation |
+| 400 | Missing/invalid input, malformed JSON, invalid search or no-op |
+| 401 | Missing/invalid/expired JWT or unavailable/inactive/suspended account |
+| 403 | Authenticated role lacks permission |
+| 404 | Missing asset; also used for out-of-range resource IDs |
+| 409 | Protected relationship/integrity conflict; operation rolled back |
 
-## Safe migration
+Handled errors use the existing {"error": "meaningful description"} structure.
+SQLAlchemy parameterized queries and field validation prevent raw SQL input.
 
-Run this from the repository root before starting a database created from an
-older schema:
+## Database tables and relationships
 
-```powershell
-.\.venv\Scripts\python.exe migrations\asset_management_migration.py --dry-run
-.\.venv\Scripts\python.exe migrations\asset_management_migration.py
+- Asset contains the fields listed above. owner_id references User.id with
+  restrictive deletion. Existing department text is retained for compatibility.
+- Department contains id, name and unique name_key. Asset.department_id
+  references Department.id with ON DELETE RESTRICT. Names differing only by
+  Unicode casefold use one Department. Creates and department updates link
+  this relationship automatically using an atomic upsert.
+- AssetHistory stores immutable action, timestamp, actor User ID and changes.
+  It deliberately has no Asset FK so deleting an Asset cannot erase history.
+  The User API protects accounts referenced as history actors.
+
+Asset CRUD and its history entry share a transaction. Relationship/history
+integrity failures roll back together. Deletion never cascades to users,
+departments, history or another service's records. Asset IDs are allocated
+above active and retained-history IDs inside INSERT, so deleted IDs are not
+reused and histories do not merge.
+
+## Safe migration and existing data
+
+Service 1 and Service 2 now run sequentially from the original main branch,
+one Flask app, one existing instance/security.db, on port 5000.
+The temporary development server was stopped. The older worktree is retained
+only as a safety copy; Service 2 is reviewed and committed on main.
+
+The backup-first migration on the original database added only:
+
+```sql
+CREATE TABLE department (
+  id INTEGER PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  name_key VARCHAR(200) NOT NULL UNIQUE
+);
+ALTER TABLE asset ADD COLUMN department_id INTEGER
+  REFERENCES department(id) ON DELETE RESTRICT;
+CREATE INDEX ix_asset_department_id ON asset(department_id);
 ```
 
-The migration creates a timestamped SQLite backup under `instance/backups/`
-before any schema write. It only adds missing `operating_system`, `location`,
-and `owner_id` columns, verifies the owner/history indexes, and creates the
-history table only if absent. It never drops or recreates a table.
+Legacy Asset department_id values were populated without changing original
+department text or other original fields. Backup:
+instance/backups/security-asset-management-20261020T175734007303Z.db.
+The migration never drops/rebuilds tables or resets credentials.
+Dry-run is read-only; rerunning a compatible migration performs no writes.
 
-For this preserved database, the completed run reported no missing columns and
-created `security-asset-management-20261020T143643Z.db` as a backup.
+Private manual-test setup reuses the existing administrator and added only
+three disposable Analyst/Auditor/Employee accounts. It did not reset existing
+passwords or roles. Setup backup:
+instance/backups/security-asset-postman-setup-20261020T175840670118Z.db.
+Do not rerun provisioning merely to retake screenshots.
 
-## Automated tests
-
-Run the full suite:
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-`tests/test_asset_management.py` uses an in-memory SQLite database. It covers
-create, missing fields, invalid type/IP/criticality/status, update, delete,
-unauthorized delete, all retrieval/search variants, all four role boundaries,
-history retention, and both route forms. It does not change `instance/security.db`.
-
-## Postman collection and reproducible test data
-
-The local v3 collection is in `postman/collections/asset-management`; the
-credential-free environment template is
-`postman/environments/Asset-Management.local.example.environment.yaml`.
-
-Set `admin_token`, `analyst_token`, `auditor_token`, and `employee_token` in
-your selected local environment after running the existing login requests.
-Set `owner_id` to an existing active user ID. The collection stores only blank
-secret variables, never passwords or JWT values.
-
-Use temporary test values such as these, changing IP addresses/names if they
-already exist in your database:
-
-| Asset | Type | IP | Department | Criticality |
-| --- | --- | --- | --- | --- |
-| SOC Test Server | Server | `198.51.100.80` | Security Operations | High |
-| SOC Test Database | Database | `198.51.100.81` | Platform | Critical |
-| SOC Test Workstation | Workstation | `198.51.100.82` | Security Operations | Low |
-
-Run the employee unauthorized-delete request before the administrator deletion
-request. Use a disposable, unreferenced asset for deletion.
-
-## Screenshot and database-evidence checklist
-
-Do not capture these until the server and test data are stable. Every caption
-should include your name, API title, and what the request demonstrates.
-
-| Evidence | Postman request / expected status | Database evidence | Suggested caption |
-| --- | --- | --- | --- |
-| Create first asset | `POST .../assets`, `201` | New row with ID, name, type, IP, OS, location, owner_id, criticality, status | `Fatima Bazzoun Zeina - Create Asset - adds a server with validated criticality` |
-| Create second/third asset | Two further successful `POST`s, `201` | Show all inserted rows | `Fatima Bazzoun Zeina - Create Multiple Assets - provides search test data` |
-| Invalid create | Invalid type/IP/criticality/status body, `400` | Verify no new row | `Fatima Bazzoun Zeina - Create Asset Validation - rejects invalid input` |
-| Update before/after | `GET .../assets/{id}` then `PUT .../assets/{id}`, `200` | Query same ID before and after; show changed criticality/status/location | `Fatima Bazzoun Zeina - Update Asset - changes status and criticality` |
-| Unauthorized delete | Employee `DELETE .../assets/{id}`, `403` | Asset row remains | `Fatima Bazzoun Zeina - Unauthorized Asset Deletion - employee is denied` |
-| Successful delete | Administrator `DELETE .../assets/{id}`, `200` | Asset row absent; history row remains | `Fatima Bazzoun Zeina - Delete Asset - administrator removes disposable asset` |
-| Retrieve all | Admin/Auditor `GET .../assets`, `200` | Optional matching `SELECT` of all assets | `Fatima Bazzoun Zeina - Retrieve All Assets - returns criticality and status` |
-| Existing/nonexistent ID | `GET .../assets/{id}`, `200`; invalid ID, `404` | Existing row only for successful lookup | `Fatima Bazzoun Zeina - Retrieve Asset - handles existing and invalid IDs` |
-| Five search cases | Search by name, type, IP, department, criticality; each `200` | Show matching rows for each | `Fatima Bazzoun Zeina - Search Assets - filters by <criterion>` |
-| History | Administrator `GET .../assets/{id}/history`, `200` | Show `asset_history` records | `Fatima Bazzoun Zeina - Asset History - records creation update and deletion` |
-
-Safe read-only database commands after manual requests:
+From the project root:
 
 ```powershell
-& 'C:\msys64\ucrt64\bin\sqlite3.exe' -readonly 'instance\security.db' `
-  "SELECT id, name, asset_type, ip_address, operating_system, department, owner, owner_id, location, criticality, status FROM asset ORDER BY id;"
-
-& 'C:\msys64\ucrt64\bin\sqlite3.exe' -readonly 'instance\security.db' `
-  "SELECT id, asset_id, action, timestamp, user_id, changes FROM asset_history ORDER BY id;"
+.\.venv\Scripts\python.exe migrations\asset_management_migration.py --database instance/security.db --dry-run
+# Server is already running; start only if port 5000 is free:
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5000 --no-reload
 ```
 
-No screenshots or live Postman execution results are claimed by this document.
+## Verification and required report evidence
+
+Previous complete isolated pytest run: 791 passed in 23.89s, including all
+Service 1 regressions and 346 new Asset/security/migration cases. Production
+source was transferred unchanged; pytest was not rerun for collection/docs
+simplification. Tests remain local and are not proposed for Git.
+
+The reduced collection contains 19 requests: four prepared-account login
+prerequisites and 15 report/evidence scenarios. Its isolated execution passed
+19 requests and 77 assertions with zero failures. This run used a temporary
+database copy, not the live Asset records. Student screenshots are pending.
+
+The report must include multiple asset creations and inserted DB rows,
+criticality storage explanation, before/after update and database changes,
+authorized/unauthorized deletion, all-assets response explanation, existing
+and missing Asset retrieval, and all five search criteria with explanations.
+Include representative validation/error output and authorization reasoning.
+Do not repeat every pytest matrix as screenshots. General successful/failed
+login and missing-authentication evidence already belong to the User section.
+
+## Outstanding assignment dependencies
+
+Incident/Vulnerability services must add their affected-asset references and
+agreed API validation when their owners implement those services.
+Automatic action/permission-violation delivery to Security Audit Logging
+Service 5 is pending an agreed endpoint/authentication/retry/retention contract.
+History is not a substitute for that integration.
+
+The assignment's independent-service/API-communication architecture is not
+yet complete. These dependencies are explicitly pending, not silently marked
+finished. No unrelated service was implemented in this batch.

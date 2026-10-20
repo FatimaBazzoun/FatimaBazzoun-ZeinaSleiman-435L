@@ -19,6 +19,7 @@ import re
 from sqlalchemy import event, func, or_
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from datetime import datetime, timedelta, timezone
 
 @event.listens_for(Engine, "connect")
@@ -68,6 +69,15 @@ def expired_jwt_token(_jwt_header, _jwt_payload):
 
     return jsonify({"error": "Authentication token has expired"}), 401
 
+class Department(db.Model):
+    """Asset departments; user profile departments remain backward compatible."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    name_key = db.Column(db.String(200), unique=True, nullable=False)
+    assets = db.relationship("Asset", back_populates="department_record", passive_deletes="all")
+
+
 # Asset database table
 class Asset(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -76,6 +86,9 @@ class Asset(db.Model):
     ip_address = db.Column(db.String(45), nullable=False)
     operating_system = db.Column(db.String(100), nullable=True)
     department = db.Column(db.String(100), nullable=False)
+    department_id = db.Column(db.Integer, db.ForeignKey("department.id", ondelete="RESTRICT"),
+                              nullable=True, index=True)
+    department_record = db.relationship("Department", back_populates="assets")
     owner = db.Column(db.String(100), nullable=False)
     # This column already exists in the preserved SQLite database. Mapping it
     # here lets User deletion protect owned assets without changing asset APIs.
@@ -196,6 +209,8 @@ def require_asset_roles(*allowed_roles):
                     "error": "Invalid user identity"
                 }), 401
 
+            if not 0 < user_id <= 9223372036854775807:
+                return jsonify({"error": "Invalid user identity"}), 401
             user = db.session.get(User, user_id)
 
             # Check account status
@@ -454,6 +469,7 @@ def serialize_asset(asset):
         "ip_address": asset.ip_address,
         "operating_system": asset.operating_system,
         "department": asset.department,
+        "department_id": asset.department_id,
         "owner": asset.owner,
         "owner_id": asset.owner_id,
         "location": asset.location,
@@ -474,7 +490,7 @@ def serialize_asset_history(entry):
         "id": entry.id,
         "asset_id": entry.asset_id,
         "action": entry.action,
-        "timestamp": entry.timestamp.isoformat(),
+        "timestamp": serialize_user_timestamp(entry.timestamp),
         "user_id": entry.user_id,
         "changes": changes,
     }
@@ -483,7 +499,8 @@ def serialize_asset_history(entry):
 def normalize_asset_choice(value, allowed_values, field):
     """Validate a fixed asset value and return its canonical spelling."""
 
-    if not isinstance(value, str) or not value.strip():
+    if (not isinstance(value, str) or not value.strip()
+            or contains_control_characters(value)):
         return None, f"Invalid {field}"
 
     normalized_values = {item.casefold(): item for item in allowed_values}
@@ -498,7 +515,8 @@ def normalize_asset_text(value, field, *, optional=False):
 
     if optional and value is None:
         return None, None
-    if not isinstance(value, str) or not value.strip():
+    if (not isinstance(value, str) or not value.strip()
+            or contains_control_characters(value)):
         return None, f"Invalid {field}"
 
     cleaned_value = value.strip()
@@ -530,7 +548,8 @@ def resolve_asset_owner(owner_id):
 
     if owner_id is None:
         return None, None
-    if isinstance(owner_id, bool) or not isinstance(owner_id, int) or owner_id <= 0:
+    if (isinstance(owner_id, bool) or not isinstance(owner_id, int)
+            or not 0 < owner_id <= 9223372036854775807):
         return None, "owner_id must be a positive integer or null"
 
     owner_user = db.session.get(User, owner_id)
@@ -635,6 +654,29 @@ def current_asset_actor_id():
     return int(get_jwt_identity())
 
 
+def asset_by_id(asset_id):
+    """Out-of-range URL identifiers are missing resources, not SQLite errors."""
+    return db.session.get(Asset, asset_id) if 0 < asset_id <= 9223372036854775807 else None
+
+
+def link_asset_department(asset):
+    key = asset.department.casefold()
+    # SQLite serializes this upsert, including concurrent creates in a new department.
+    db.session.execute(sqlite_insert(Department).values(name=asset.department, name_key=key)
+                       .on_conflict_do_nothing(index_elements=["name_key"]))
+    department = db.session.execute(
+        db.select(Department).where(Department.name_key == key)
+    ).scalar_one_or_none()
+    asset.department_id = department.id
+
+
+def next_asset_identifier():
+    """Evaluate inside INSERT so concurrent SQLite writers cannot reuse history IDs."""
+    active = db.select(func.max(Asset.id)).scalar_subquery()
+    historical = db.select(func.max(AssetHistory.asset_id)).scalar_subquery()
+    return func.max(func.coalesce(active, 0), func.coalesce(historical, 0)) + 1
+
+
 def record_asset_history(asset_id, action, user_id, changes):
     """Queue an immutable history record in the same transaction as the action."""
 
@@ -667,16 +709,18 @@ def create_asset():
     if error is not None:
         return jsonify({"error": error}), 400
 
-    asset = Asset(**values)
-    db.session.add(asset)
-    db.session.flush()
-    record_asset_history(
-        asset.id,
-        "created",
-        current_asset_actor_id(),
-        {"after": serialize_asset(asset)},
-    )
-    db.session.commit()
+    asset = Asset(id=next_asset_identifier(), **values)
+    try:
+        link_asset_department(asset)
+        db.session.add(asset)
+        db.session.flush()
+        record_asset_history(
+            asset.id, "created", current_asset_actor_id(), {"after": serialize_asset(asset)},
+        )
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
 
     return jsonify({
         "message": "Asset created successfully",
@@ -705,7 +749,7 @@ def get_assets():
     ROLE_AUDITOR,
 )
 def get_asset(asset_id):
-    asset = db.session.get(Asset, asset_id)
+    asset = asset_by_id(asset_id)
     if asset is None:
         return jsonify({"error": "Asset not found"}), 404
     return jsonify(serialize_asset(asset)), 200
@@ -716,7 +760,7 @@ def get_asset(asset_id):
 @app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>", methods=["PUT"])
 @require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
 def update_asset(asset_id):
-    asset = db.session.get(Asset, asset_id)
+    asset = asset_by_id(asset_id)
     if asset is None:
         return jsonify({"error": "Asset not found"}), 404
 
@@ -732,8 +776,16 @@ def update_asset(asset_id):
     if not changes:
         return jsonify({"error": "No changes detected"}), 400
 
-    record_asset_history(asset.id, "updated", current_asset_actor_id(), changes)
-    db.session.commit()
+    try:
+        if "department" in values:
+            link_asset_department(asset)
+            # Include the relationship change as well as the legacy department text.
+            changes = changed_asset_fields(before, serialize_asset(asset))
+        record_asset_history(asset.id, "updated", current_asset_actor_id(), changes)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
     return jsonify({
         "message": "Asset updated successfully",
         "asset_id": asset.id,
@@ -746,7 +798,7 @@ def update_asset(asset_id):
 @app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>", methods=["DELETE"])
 @require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
 def delete_asset(asset_id):
-    asset = db.session.get(Asset, asset_id)
+    asset = asset_by_id(asset_id)
     if asset is None:
         return jsonify({"error": "Asset not found"}), 404
 
@@ -784,11 +836,15 @@ def search_assets():
     allowed_filters = {"name", "asset_type", "ip_address", "department", "criticality"}
     filters = request.args.to_dict()
 
+    if any(len(request.args.getlist(key)) != 1 for key in request.args):
+        return jsonify({"error": "Search parameters must not be repeated"}), 400
+
     if not filters:
         return jsonify({"error": "At least one search parameter is required"}), 400
 
     for key, value in filters.items():
-        if key not in allowed_filters or not isinstance(value, str) or not value.strip():
+        if (key not in allowed_filters or not isinstance(value, str) or not value.strip()
+                or contains_control_characters(value) or len(value) > 100):
             return jsonify({"error": "Invalid search parameter"}), 400
         filters[key] = value.strip()
 
@@ -808,13 +864,13 @@ def search_assets():
 
     query = db.select(Asset)
     if "name" in filters:
-        query = query.where(Asset.name.ilike(f"%{filters['name']}%"))
+        query = query.where(Asset.name.icontains(filters["name"], autoescape=True))
     if "asset_type" in filters:
-        query = query.where(Asset.asset_type.ilike(f"%{filters['asset_type']}%"))
+        query = query.where(Asset.asset_type.icontains(filters["asset_type"], autoescape=True))
     if "ip_address" in filters:
         query = query.where(Asset.ip_address == filters["ip_address"])
     if "department" in filters:
-        query = query.where(Asset.department.ilike(f"%{filters['department']}%"))
+        query = query.where(Asset.department.icontains(filters["department"], autoescape=True))
     if "criticality" in filters:
         query = query.where(Asset.criticality == filters["criticality"])
 
@@ -828,6 +884,8 @@ def search_assets():
 @app.route("/Fatima-Bazzoun-Zeina/assets/<int:asset_id>/history", methods=["GET"])
 @require_asset_roles(ROLE_SECURITY_ADMINISTRATOR)
 def get_asset_history(asset_id):
+    if not 0 < asset_id <= 9223372036854775807:
+        return jsonify({"error": "Asset not found"}), 404
     history = db.session.execute(
         db.select(AssetHistory)
         .where(AssetHistory.asset_id == asset_id)

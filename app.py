@@ -200,6 +200,24 @@ class InvestigationNote(db.Model):
     author = db.relationship("User", back_populates="investigation_notes")
 
 
+class Threat(db.Model):
+    """One canonical indicator per type/value pair; no invented incident linkage."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    threat_type = db.Column(db.String(30), nullable=False)
+    threat_value = db.Column(db.String(2048), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    source = db.Column(db.String(200), nullable=False)
+    date_added = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    __table_args__ = (
+        db.UniqueConstraint("threat_type", "threat_value", name="uq_threat_indicator"),
+        db.CheckConstraint("threat_type IN ('IP Address','Domain','File Hash','Malware Signature','Other Indicators')",
+                           name="ck_threat_type"),
+        db.CheckConstraint("severity IN ('Low','Medium','High','Critical')", name="ck_threat_severity"),
+    )
+
+
 def account_token_binding(user):
     """Bind newly issued JWTs to an account without exporting its hash."""
     material = f"{user.id}:{user.password_hash}".encode("utf-8")
@@ -1564,6 +1582,190 @@ def add_incident_note(incident_id):
         return jsonify({"error": "Investigation note conflicts with current Incident or User records"}), 409
     return jsonify({"message": "Investigation note added successfully", "incident_id": incident.id,
                     "note": serialize_note(note), "incident": serialize_incident(incident)}), 201
+
+
+THREAT_TYPES = ("IP Address", "Domain", "File Hash", "Malware Signature", "Other Indicators")
+THREAT_SEVERITIES = ("Low", "Medium", "High", "Critical")
+THREAT_PROFILE_FIELDS = {"description", "severity", "source"}
+THREAT_CREATE_FIELDS = THREAT_PROFILE_FIELDS | {"threat_type", "threat_value"}
+
+
+def require_threat_roles(*roles):
+    def decorator(view):
+        @wraps(view)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            try:
+                user_id = int(get_jwt_identity())
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid user identity"}), 401
+            if not valid_record_id(user_id):
+                return jsonify({"error": "Invalid user identity"}), 401
+            user = db.session.get(User, user_id)
+            if user is None or user.account_status != "Active":
+                return jsonify({"error": "Invalid or inactive account"}), 401
+            if user.role not in roles:
+                return jsonify({"error": "Forbidden: insufficient permissions"}), 403
+            return view(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def serialize_threat(threat):
+    return {"id": threat.id, "threat_type": threat.threat_type, "threat_value": threat.threat_value,
+            "description": threat.description, "severity": threat.severity, "source": threat.source,
+            "date_added": serialize_user_timestamp(threat.date_added)}
+
+
+def normalize_threat_value(threat_type, value):
+    value, error = incident_text(value, "threat_value", 2048)
+    if error:
+        return None, error
+    if threat_type == "IP Address":
+        try:
+            # Scoped IPv6 identifies a local interface, not a reusable threat indicator.
+            if "%" in value:
+                raise ValueError
+            value = str(ipaddress.ip_address(value))
+        except ValueError:
+            return None, "Invalid IP address threat value"
+    elif threat_type == "Domain":
+        value = value.rstrip(".").lower() if value.endswith(".") and not value.endswith("..") else value.lower()
+        labels = value.split(".")
+        if (len(value) > 253 or len(labels) < 2 or not any(c.isalpha() for c in labels[-1])
+                or any(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) is None for label in labels)):
+            return None, "Invalid domain threat value; provide a hostname, not a URL or IP address"
+    elif threat_type == "File Hash":
+        if len(value) not in (32, 40, 64) or re.fullmatch(r"[a-fA-F0-9]+", value) is None:
+            return None, "Invalid file hash; expected MD5, SHA-1 or SHA-256 hexadecimal value"
+        value = value.lower()
+    return value, None
+
+
+def threat_input(data, *, creating):
+    if not isinstance(data, dict) or not data:
+        return None, "Non-empty JSON object required"
+    allowed = THREAT_CREATE_FIELDS if creating else THREAT_PROFILE_FIELDS
+    if set(data) - allowed:
+        return None, "Unsupported threat fields; updates permit only description, severity and source"
+    if creating and allowed - set(data):
+        return None, "Missing required fields: " + ", ".join(sorted(allowed - set(data)))
+    values = {}
+    for field in data:
+        if field in ("threat_type", "severity"):
+            choices = THREAT_TYPES if field == "threat_type" else THREAT_SEVERITIES
+            values[field], error = normalize_asset_choice(data[field], choices, field)
+        elif field == "threat_value":
+            continue
+        else:
+            values[field], error = incident_text(data[field], field, 10000 if field == "description" else 200,
+                                                 multiline=field == "description")
+        if error:
+            return None, error
+    if creating:
+        values["threat_value"], error = normalize_threat_value(values["threat_type"], data["threat_value"])
+        if error:
+            return None, error
+    return values, None
+
+
+def find_threat(threat_id):
+    return db.session.get(Threat, threat_id) if valid_record_id(threat_id) else None
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats", methods=["POST"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_threat():
+    values, error = threat_input(request.get_json(silent=True), creating=True)
+    if error:
+        return jsonify({"error": error}), 400
+    threat = Threat(**values)
+    db.session.add(threat)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "A threat with this type and value already exists or conflicts with stored records"}), 409
+    return jsonify({"message": "Threat indicator created successfully", "threat_id": threat.id,
+                    "threat": serialize_threat(threat)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats", methods=["GET"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_threats():
+    threats = db.session.execute(db.select(Threat).order_by(Threat.id)).scalars().all()
+    return jsonify([serialize_threat(threat) for threat in threats]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats/search", methods=["GET"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+def search_threats():
+    # The Service 4-specific Auditor matrix lists only GET-all and GET-specific.
+    allowed = {"threat_type", "threat_value", "severity", "source"}
+    if set(request.args) - allowed:
+        return jsonify({"error": "Unsupported threat search filters"}), 400
+    statement = db.select(Threat).order_by(Threat.id)
+    for field in request.args:
+        if len(request.args.getlist(field)) != 1:
+            return jsonify({"error": f"Repeated search filter: {field}"}), 400
+        value, error = incident_text(request.args[field], field, 2048 if field == "threat_value" else 200)
+        if error:
+            return jsonify({"error": error}), 400
+        if field in ("threat_type", "severity"):
+            choices = THREAT_TYPES if field == "threat_type" else THREAT_SEVERITIES
+            value, error = normalize_asset_choice(value, choices, field)
+            if error:
+                return jsonify({"error": error}), 400
+            statement = statement.where(getattr(Threat, field) == value)
+        else:
+            statement = statement.where(getattr(Threat, field).icontains(value, autoescape=True))
+    return jsonify([serialize_threat(threat) for threat in db.session.execute(statement).scalars()]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats/<int:threat_id>", methods=["GET"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def get_threat(threat_id):
+    threat = find_threat(threat_id)
+    if threat is None:
+        return jsonify({"error": "Threat not found"}), 404
+    return jsonify(serialize_threat(threat)), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats/<int:threat_id>", methods=["PUT"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR)
+def update_threat(threat_id):
+    threat = find_threat(threat_id)
+    if threat is None:
+        return jsonify({"error": "Threat not found"}), 404
+    values, error = threat_input(request.get_json(silent=True), creating=False)
+    if error:
+        return jsonify({"error": error}), 400
+    if all(getattr(threat, field) == value for field, value in values.items()):
+        return jsonify({"error": "No threat changes supplied"}), 400
+    for field, value in values.items():
+        setattr(threat, field, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Threat update conflicts with stored records"}), 409
+    return jsonify({"message": "Threat indicator updated successfully", "threat_id": threat.id,
+                    "threat": serialize_threat(threat)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/threats/<int:threat_id>", methods=["DELETE"])
+@require_threat_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_threat(threat_id):
+    threat = find_threat(threat_id)
+    if threat is None:
+        return jsonify({"error": "Threat not found"}), 404
+    db.session.delete(threat)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Threat is referenced by another record"}), 409
+    return jsonify({"message": "Threat indicator deleted successfully", "threat_id": threat_id}), 200
 
 
 # Start database and server

@@ -146,6 +146,7 @@ class User(db.Model):
         "InvestigationNote", back_populates="author", passive_deletes="all",
     )
     audit_logs = db.relationship("AuditLog", back_populates="user", passive_deletes="all")
+    notifications = db.relationship("Notification", back_populates="user", passive_deletes="all")
 
 
 class AssetHistory(db.Model):
@@ -203,6 +204,27 @@ class InvestigationNote(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     incident = db.relationship("Incident", back_populates="notes")
     author = db.relationship("User", back_populates="investigation_notes")
+
+
+class Notification(db.Model):
+    """In-app delivery history; never cascade when a recipient is deleted."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    notification_type = db.Column(db.String(30), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    status = db.Column(db.String(10), nullable=False, default="Unread")
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    read_at = db.Column(db.DateTime, nullable=True)
+    user = db.relationship("User", back_populates="notifications")
+    __table_args__ = (
+        db.CheckConstraint("notification_type IN ('Incident Assignment','Security Alert','System Notification','Threat Alert','Vulnerability Alert')", name="ck_notification_type"),
+        db.CheckConstraint("severity IN ('Low','Medium','High','Critical')", name="ck_notification_severity"),
+        db.CheckConstraint("status IN ('Unread','Read')", name="ck_notification_status"),
+        db.CheckConstraint("(status = 'Read') = (read_at IS NOT NULL)", name="ck_notification_read"),
+        db.CheckConstraint("read_at IS NULL OR read_at >= created_at", name="ck_notification_dates"),
+    )
 
 
 class Vulnerability(db.Model):
@@ -304,7 +326,7 @@ def audit_rejected_access(response):
     services = {"users": "Users and Identity Management", "roles": "Users and Identity Management",
                 "assets": "Asset Management", "incidents": "Incident Management",
                 "threats": "Threat Intelligence", "logs": "Security Audit Logging", "reports": "Security Reports",
-                "vulnerabilities": "Vulnerability Management"}
+                "vulnerabilities": "Vulnerability Management", "notifications": "Notification Management"}
     relative = request.path.removeprefix("/Fatima-Bazzoun-Zeina").strip("/").split("/")[0]
     service = services.get(relative)
     failed_login = request.endpoint == "login" and 400 <= response.status_code < 500
@@ -600,6 +622,8 @@ def change_user_role(user_id, operation):
     if result.rowcount != 1:
         db.session.rollback()
         return jsonify({"error": "Role change conflicts with current state; at least one active Security Administrator must remain"}), 409
+    NotificationService.security_team("System Notification", "User role changed",
+                                      f"User {user_id} role assignment changed.", "Medium", administrators_only=True)
     commit_audited("ROLE_CHANGED", f"User {user_id}: {previous_role} -> {new_role}", "Users and Identity Management")
     db.session.refresh(user)
     return jsonify({"message": "User role changed successfully",
@@ -1633,6 +1657,8 @@ def assign_incident(incident_id):
         return jsonify({"error": "Incident is already assigned to this analyst"}), 409
     incident.assigned_analyst_id = analyst.id
     try:
+        NotificationService.enqueue(analyst.id, "Incident assigned", f"Incident {incident.id} was assigned to you.",
+                                    "Incident Assignment", incident.severity)
         commit_audited("INCIDENT_ASSIGNED", f"Incident {incident.id} assigned to analyst {analyst.id}", "Incident Management")
     except IntegrityError:
         db.session.rollback()
@@ -1803,6 +1829,7 @@ def create_threat():
     db.session.add(threat)
     try:
         db.session.flush()
+        NotificationService.alert_record("Threat Alert", threat.id, threat.severity)
         commit_audited("THREAT_CREATED", f"Threat {threat.id} created", "Threat Intelligence")
     except IntegrityError:
         db.session.rollback()
@@ -1866,6 +1893,7 @@ def update_threat(threat_id):
     for field, value in values.items():
         setattr(threat, field, value)
     try:
+        NotificationService.alert_record("Threat Alert", threat.id, threat.severity)
         commit_audited("THREAT_UPDATED", f"Threat {threat.id} updated", "Threat Intelligence")
     except IntegrityError:
         db.session.rollback()
@@ -1920,6 +1948,10 @@ def create_log():
     db.session.add(entry)
     try:
         db.session.flush()
+        if entry.severity != "Information":
+            NotificationService.security_team("Security Alert", "Security event recorded",
+                f"Security log {entry.id} requires review.",
+                {"Warning": "Medium", "Error": "High", "Critical": "Critical"}[entry.severity], administrators_only=True)
         commit_audited("AUDIT_LOG_CREATED", f"Administrator created log {entry.id}", "Security Audit Logging")
     except IntegrityError:
         db.session.rollback()
@@ -2073,6 +2105,7 @@ def create_vulnerability():
     db.session.add(row)
     try:
         db.session.flush()
+        NotificationService.alert_record("Vulnerability Alert", row.id, row.severity)
         commit_audited("VULNERABILITY_CREATED", f"Vulnerability {row.id} created for asset {row.asset_id}", "Vulnerability Management")
     except IntegrityError:
         db.session.rollback()
@@ -2159,6 +2192,7 @@ def update_vulnerability(vulnerability_id):
         if result.rowcount != 1:
             db.session.rollback()
             return jsonify({"error": "Vulnerability state changed; retrieve it and retry"}), 409
+        NotificationService.alert_record("Vulnerability Alert", row.id, values.get("severity", row.severity))
         commit_audited("VULNERABILITY_UPDATED", f"Vulnerability {row.id} updated ({previous} -> {target})", "Vulnerability Management")
         db.session.refresh(row)
     except IntegrityError:
@@ -2181,6 +2215,180 @@ def delete_vulnerability(vulnerability_id):
         db.session.rollback()
         return jsonify({"error": "Vulnerability is referenced by another record"}), 409
     return jsonify({"message": "Vulnerability deleted successfully", "vulnerability_id": vulnerability_id}), 200
+
+
+NOTIFICATION_TYPES = ("Incident Assignment", "Security Alert", "System Notification", "Threat Alert", "Vulnerability Alert")
+NOTIFICATION_STATUSES = ("Unread", "Read")
+NOTIFICATION_FIELDS = {"user_id", "title", "message", "notification_type", "severity"}
+
+
+class NotificationUnavailable(Exception):
+    pass
+
+
+class NotificationService:
+    """Queue in-app deliveries in the source mutation's existing transaction."""
+    @staticmethod
+    def enqueue(user_id, title, message, notification_type, severity):
+        try:
+            with db.session.no_autoflush:
+                result = db.session.execute(Notification.__table__.insert().values(
+                    user_id=user_id, title=title, message=message, notification_type=notification_type,
+                    severity=severity, status="Unread", created_at=datetime.now(timezone.utc)))
+                return result.inserted_primary_key[0]
+        except SQLAlchemyError as error:
+            db.session.rollback()
+            raise NotificationUnavailable from error
+
+    @staticmethod
+    def security_team(notification_type, title, message, severity, *, administrators_only=False):
+        roles = (ROLE_SECURITY_ADMINISTRATOR,) if administrators_only else (ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST)
+        with db.session.no_autoflush:
+            ids = db.session.execute(db.select(User.id).where(User.role.in_(roles), User.account_status == "Active")).scalars().all()
+        for user_id in ids:
+            NotificationService.enqueue(user_id, title, message, notification_type, severity)
+
+    @staticmethod
+    def alert_record(notification_type, record_id, severity):
+        if severity in ("High", "Critical"):
+            NotificationService.security_team(notification_type, notification_type,
+                f"{notification_type.removesuffix(' Alert')} record {record_id} requires review.", severity)
+
+
+@app.errorhandler(NotificationUnavailable)
+def notification_unavailable(_error):
+    db.session.rollback()
+    app.logger.error("Required notification persistence failed; transaction rolled back")
+    return jsonify({"error": "Notification storage unavailable; operation was not completed"}), 503
+
+
+def serialize_notification(row):
+    return {"id": row.id, "user_id": row.user_id, "title": row.title, "message": row.message,
+            "notification_type": row.notification_type, "severity": row.severity, "status": row.status,
+            "created_at": serialize_user_timestamp(row.created_at), "read_at": serialize_user_timestamp(row.read_at)}
+
+
+def notification_access(notification_id):
+    row = db.session.get(Notification, notification_id) if valid_record_id(notification_id) else None
+    if row is None:
+        return None, (jsonify({"error": "Notification not found"}), 404)
+    actor = db.session.get(User, int(get_jwt_identity()))
+    if actor.role in (ROLE_SECURITY_ANALYST, ROLE_REGULAR_EMPLOYEE) and row.user_id != actor.id:
+        return None, (jsonify({"error": "Forbidden: only your own notifications are accessible"}), 403)
+    return row, None
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_notification():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != NOTIFICATION_FIELDS:
+        return jsonify({"error": "Exactly user_id, title, message, notification_type and severity are required"}), 400
+    if not valid_record_id(data["user_id"]) or db.session.get(User, data["user_id"]) is None:
+        return jsonify({"error": "user_id must reference an existing recipient"}), 400
+    values = {"user_id": data["user_id"]}
+    for field in ("title", "message", "notification_type", "severity"):
+        if field in ("title", "message"):
+            value, error = incident_text(data[field], field, 10000 if field == "message" else 200, multiline=field == "message")
+        else:
+            value, error = normalize_asset_choice(data[field], NOTIFICATION_TYPES if field == "notification_type" else THREAT_SEVERITIES, field)
+        if error:
+            return jsonify({"error": error}), 400
+        values[field] = value
+    notification_id = NotificationService.enqueue(**values)
+    try:
+        commit_audited("NOTIFICATION_CREATED", f"Notification {notification_id} created for user {values['user_id']}", "Notification Management")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Notification conflicts with recipient records"}), 409
+    return jsonify({"message": "Notification created successfully", "notification_id": notification_id,
+                    "notification": serialize_notification(db.session.get(Notification, notification_id))}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications/user/<int:user_id>", methods=["GET"])
+@require_user_roles(*USER_ROLES)
+def get_user_notifications(user_id):
+    actor = db.session.get(User, int(get_jwt_identity()))
+    if actor.role in (ROLE_SECURITY_ANALYST, ROLE_REGULAR_EMPLOYEE) and actor.id != user_id:
+        return jsonify({"error": "Forbidden: only your own notifications are accessible"}), 403
+    if not valid_record_id(user_id) or db.session.get(User, user_id) is None:
+        return jsonify({"error": "Recipient user not found"}), 404
+    rows = db.session.execute(db.select(Notification).where(Notification.user_id == user_id).order_by(Notification.created_at, Notification.id)).scalars()
+    return jsonify([serialize_notification(row) for row in rows]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications/search", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+def search_notifications():
+    if set(request.args) - {"user_id", "notification_type", "severity", "status"}:
+        return jsonify({"error": "Unsupported notification search filters"}), 400
+    actor = db.session.get(User, int(get_jwt_identity()))
+    statement = db.select(Notification).order_by(Notification.created_at, Notification.id)
+    if actor.role == ROLE_SECURITY_ANALYST:
+        statement = statement.where(Notification.user_id == actor.id)
+    for field in request.args:
+        if len(request.args.getlist(field)) != 1:
+            return jsonify({"error": f"Repeated search filter: {field}"}), 400
+        value = request.args[field]
+        if field == "user_id":
+            if re.fullmatch(r"[1-9][0-9]{0,18}", value) is None or not valid_record_id(int(value)):
+                return jsonify({"error": "user_id must be a positive integer"}), 400
+            value, error = int(value), None
+            if actor.role == ROLE_SECURITY_ANALYST and value != actor.id:
+                return jsonify({"error": "Forbidden: search only your own notifications"}), 403
+        else:
+            value, error = normalize_asset_choice(value, {"notification_type": NOTIFICATION_TYPES, "severity": THREAT_SEVERITIES,
+                                                         "status": NOTIFICATION_STATUSES}[field], field)
+        if error:
+            return jsonify({"error": error}), 400
+        statement = statement.where(getattr(Notification, field) == value)
+    return jsonify([serialize_notification(row) for row in db.session.execute(statement).scalars()]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications/<int:notification_id>", methods=["GET"])
+@require_user_roles(*USER_ROLES)
+def get_notification(notification_id):
+    row, error = notification_access(notification_id)
+    return error if error is not None else (jsonify(serialize_notification(row)), 200)
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications/<int:notification_id>/read", methods=["PUT"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_REGULAR_EMPLOYEE)
+def mark_notification_read(notification_id):
+    row, error = notification_access(notification_id)
+    if error is not None:
+        return error
+    if request.get_data() or request.args:
+        return jsonify({"error": "Mark-read does not accept a body or query parameters"}), 400
+    if row.status == "Unread":
+        try:
+            result = db.session.execute(db.update(Notification).where(Notification.id == row.id, Notification.status == "Unread")
+                .values(status="Read", read_at=datetime.now(timezone.utc)), execution_options={"synchronize_session": False})
+            if result.rowcount == 1:
+                commit_audited("NOTIFICATION_READ", f"Notification {row.id} marked read", "Notification Management")
+            else:
+                db.session.rollback()
+            db.session.refresh(row)
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({"error": "Notification read update conflicts with stored records"}), 409
+    return jsonify({"message": "Notification marked as read", "notification_id": row.id,
+                    "notification": serialize_notification(row)}), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/notifications/<int:notification_id>", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_notification(notification_id):
+    row, error = notification_access(notification_id)
+    if error is not None:
+        return error
+    db.session.delete(row)
+    try:
+        commit_audited("NOTIFICATION_DELETED", f"Notification {notification_id} deleted", "Notification Management")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Notification is referenced by another record"}), 409
+    return jsonify({"message": "Notification deleted successfully", "notification_id": notification_id}), 200
 
 
 def generate_security_report(kind):

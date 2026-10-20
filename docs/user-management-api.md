@@ -203,13 +203,16 @@ local verification material and are excluded from future staging/commits.
 ## Dependency on Security Audit Logging Service 5
 
 Successful/failed login, user creation/deletion, role changes, unauthorized
-access, and profile changes must eventually generate automatic audit logs.
-This dependency remains pending. No log service, fake log, or invented API
-call is implemented here.
+access, and profile changes now generate atomic local AuditLog entries through
+Service 5's shared writer, verified in isolated tests. Its backup-first main
+migration and server restart completed after explicit student approval.
+Retained AuditLog.user_id references safely block account deletion with 409;
+no audit records are cascaded or rewritten. Anonymous failures have null actors.
 
-Proposed event contract for owner coordination: event_id (idempotency key),
+Future HTTP event contract for owner coordination: event_id (idempotency key),
 UTC timestamp, actor_user_id (nullable for anonymous/unknown identity), action,
 description, severity, related_service, outcome, target_user_id, and a
 sanitized field diff when appropriate. Never include passwords, hashes, JWTs,
 or secrets. The owning team must agree on endpoint, service authentication,
-delivery retries, and deleted-user retention before integration.
+delivery retries and retention for independent-service HTTP integration.
+Local audit writing is implemented, but remote API delivery is not claimed.

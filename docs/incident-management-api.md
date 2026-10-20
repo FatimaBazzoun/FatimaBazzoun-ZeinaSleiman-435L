@@ -75,8 +75,8 @@ Assignment body:
 
 The incident must exist and the target must be an Active Security Analyst.
 Assigning the same analyst again returns 409. This changes only the assignment,
-not the lifecycle status. Automatic assignment audit logging is still pending
-the Service 5 integration described below; no success response claims otherwise.
+not the lifecycle status. Service 5 now supplies an atomic local assignment
+audit entry; activation and independent HTTP integration are qualified below.
 
 Status body:
 
@@ -178,11 +178,12 @@ Actual student Desktop screenshots remain pending; none were generated.
 
 ## Remaining integration requirements
 
-The assignment requires analyst assignment and permission violations to be
-recorded in Security Audit Logging. Service 5 is not implemented/owned here,
-so automatic audit delivery remains incomplete. No log record, HTTP contract
-or successful delivery is fabricated. Agree its endpoint, service credentials,
-event IDs, retry/idempotency and retention with the owning member first.
+Service 5 now records Incident creation, analyst assignment, status progression,
+notes and permission violations through its local shared writer, verified in
+isolated tests. Mutations and their audit entries commit/roll back together.
+Activation on main completed after explicit approval to migrate/restart.
+Independent HTTP delivery remains pending endpoint/credentials/retry coordination;
+no remote delivery or historical backfilled event is claimed.
 
 Incident/User/Asset relationships are implemented through the preserved local
 database. The assignment's independent-services/API-call architecture remains

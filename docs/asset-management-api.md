@@ -196,9 +196,10 @@ login and missing-authentication evidence already belong to the User section.
 Service 3 now implements Incident.asset_id -> Asset.id with restrictive
 deletion and validates affected assets on Incident creation. Vulnerability
 references and independent-service API integration remain pending their owner.
-Automatic action/permission-violation delivery to Security Audit Logging
-Service 5 is pending an agreed endpoint/authentication/retry/retention contract.
-History is not a substitute for that integration.
+Service 5 now adds atomic local audit entries for Asset create/update/delete
+and denied access, in addition to retained Asset history. Isolated regressions
+passed; activation on main completed after the student's explicit approval.
+Independent HTTP audit delivery still needs an agreed endpoint/auth/retry contract.
 
 The assignment's independent-service/API-communication architecture is not
 yet complete. These dependencies are explicitly pending, not silently marked

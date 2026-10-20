@@ -173,9 +173,9 @@ No student Desktop execution or screenshots are claimed.
 
 ## Outstanding integration
 
-Automatic threat-change and denied-access audit events belong in the Service 5
-integration batch; they are not implemented or fabricated here. Service 4 must
-emit those events once that service's API/ownership/credentials/retry contract
-is agreed. Independent-service API communication is also still pending the
-agreed architecture/integration stage. Existing direct database relationships
-are not presented as proof of independent-service communication.
+Service 5 now supplies atomic local audit entries for Threat create/update/delete
+and denied access. Tests verify those real operations generate records without
+credentials. Service 5's backup-first migration/restart completed after explicit
+student approval; main now serves Services 1–5. Independent-service API delivery
+still requires the agreed architecture/authentication/retry integration stage;
+local database writing is not proof of independent-service HTTP communication.

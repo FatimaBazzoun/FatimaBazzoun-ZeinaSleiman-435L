@@ -1,5 +1,5 @@
 
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, g
 from flask_sqlalchemy import SQLAlchemy
 from functools import wraps
 from flask_jwt_extended import (
@@ -16,9 +16,9 @@ import os
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 import re
-from sqlalchemy import event, func, or_
+from sqlalchemy import DDL, event, func, or_
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from datetime import datetime, timedelta, timezone
 
@@ -141,6 +141,7 @@ class User(db.Model):
     investigation_notes = db.relationship(
         "InvestigationNote", back_populates="author", passive_deletes="all",
     )
+    audit_logs = db.relationship("AuditLog", back_populates="user", passive_deletes="all")
 
 
 class AssetHistory(db.Model):
@@ -218,6 +219,85 @@ class Threat(db.Model):
     )
 
 
+class AuditLog(db.Model):
+    """Append-only security records; anonymous failures have no asserted User identity."""
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="RESTRICT"), nullable=True, index=True)
+    action = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    severity = db.Column(db.String(20), nullable=False)
+    related_service = db.Column(db.String(100), nullable=False)
+    user = db.relationship("User", back_populates="audit_logs")
+    __table_args__ = (
+        db.CheckConstraint("severity IN ('Information','Warning','Error','Critical')", name="ck_audit_severity"),
+        {"sqlite_autoincrement": True},
+    )
+
+
+AUDIT_IMMUTABILITY_SQL = """CREATE TRIGGER audit_log_immutable BEFORE UPDATE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'Audit logs are immutable'); END"""
+event.listen(AuditLog.__table__, "after_create", DDL(AUDIT_IMMUTABILITY_SQL).execute_if(dialect="sqlite"))
+
+
+class AuditUnavailable(Exception):
+    """Do not report a successful mutation whose required audit record could not persist."""
+
+
+class SecurityAuditService:
+    @staticmethod
+    def commit(action, description, related_service, *, user_id=None, severity="Information"):
+        # A Core INSERT avoids autoflushing pending business changes. Its failure
+        # can be identified separately; the later commit flushes business changes
+        # in the same transaction and rolls back this append if they fail.
+        try:
+            with db.session.no_autoflush:
+                db.session.execute(AuditLog.__table__.insert().values(
+                    user_id=user_id, action=action, description=description,
+                    severity=severity, related_service=related_service))
+        except SQLAlchemyError as error:
+            db.session.rollback()
+            raise AuditUnavailable from error
+        db.session.commit()
+
+
+@app.errorhandler(AuditUnavailable)
+def audit_unavailable(_error):
+    db.session.rollback()
+    app.logger.error("Required security audit persistence failed; transaction rolled back")
+    return jsonify({"error": "Security audit logging unavailable; operation was not completed"}), 503
+
+
+def commit_audited(action, description, service):
+    SecurityAuditService.commit(action, description, service, user_id=getattr(g, "audit_user_id", None))
+
+
+@app.after_request
+def audit_rejected_access(response):
+    services = {"users": "Users and Identity Management", "roles": "Users and Identity Management",
+                "assets": "Asset Management", "incidents": "Incident Management",
+                "threats": "Threat Intelligence", "logs": "Security Audit Logging"}
+    relative = request.path.removeprefix("/Fatima-Bazzoun-Zeina").strip("/").split("/")[0]
+    service = services.get(relative)
+    failed_login = request.endpoint == "login" and 400 <= response.status_code < 500
+    if service and (failed_login or response.status_code in (401, 403)):
+        # Never log raw bodies, credentials, JWTs, query strings or attacker-controlled identifiers.
+        db.session.rollback()
+        rule = request.url_rule.rule if request.url_rule else "unmatched route"
+        try:
+            SecurityAuditService.commit("LOGIN_FAILURE" if failed_login else "UNAUTHORIZED_ACCESS",
+                                        f"{request.method} {rule} rejected (HTTP {response.status_code})",
+                                        service, user_id=getattr(g, "audit_user_id", None), severity="Warning")
+        except (AuditUnavailable, SQLAlchemyError):
+            db.session.rollback()
+            app.logger.error("Rejected-request audit persistence failed")
+            unavailable = jsonify({"error": "Security audit logging unavailable; access remains denied"})
+            unavailable.status_code = 503
+            return unavailable
+    return response
+
+
 def account_token_binding(user):
     """Bind newly issued JWTs to an account without exporting its hash."""
     material = f"{user.id}:{user.password_hash}".encode("utf-8")
@@ -279,6 +359,8 @@ def require_asset_roles(*allowed_roles):
             if not 0 < user_id <= 9223372036854775807:
                 return jsonify({"error": "Invalid user identity"}), 401
             user = db.session.get(User, user_id)
+            if user is not None:
+                g.audit_user_id = user.id
 
             # Check account status
             if user is None or user.account_status != "Active":
@@ -379,7 +461,11 @@ def get_active_jwt_user():
     except (TypeError, ValueError):
         return None, "Invalid user identity"
 
+    if not 0 < user_id <= 9223372036854775807:
+        return None, "Invalid user identity"
     user = db.session.get(User, user_id)
+    if user is not None:
+        g.audit_user_id = user.id
     if user is None or user.account_status != "Active":
         return None, "Invalid or inactive account"
     return user, None
@@ -487,7 +573,7 @@ def change_user_role(user_id, operation):
     if result.rowcount != 1:
         db.session.rollback()
         return jsonify({"error": "Role change conflicts with current state; at least one active Security Administrator must remain"}), 409
-    db.session.commit()
+    commit_audited("ROLE_CHANGED", f"User {user_id}: {previous_role} -> {new_role}", "Users and Identity Management")
     db.session.refresh(user)
     return jsonify({"message": "User role changed successfully",
                     "previous_role": previous_role, **user_role_response(user)}), 200
@@ -784,7 +870,7 @@ def create_asset():
         record_asset_history(
             asset.id, "created", current_asset_actor_id(), {"after": serialize_asset(asset)},
         )
-        db.session.commit()
+        commit_audited("ASSET_CREATED", f"Asset {asset.id} created", "Asset Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
@@ -849,7 +935,7 @@ def update_asset(asset_id):
             # Include the relationship change as well as the legacy department text.
             changes = changed_asset_fields(before, serialize_asset(asset))
         record_asset_history(asset.id, "updated", current_asset_actor_id(), changes)
-        db.session.commit()
+        commit_audited("ASSET_UPDATED", f"Asset {asset.id} updated", "Asset Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
@@ -878,7 +964,7 @@ def delete_asset(asset_id):
     )
     db.session.delete(asset)
     try:
-        db.session.commit()
+        commit_audited("ASSET_DELETED", f"Asset {asset_id} deleted", "Asset Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({
@@ -1030,7 +1116,8 @@ def login():
 
     token = create_access_token(identity=str(user.id))
     user.last_login_at = datetime.now(timezone.utc)
-    db.session.commit()
+    g.audit_user_id = user.id
+    commit_audited("LOGIN_SUCCESS", "Account authenticated successfully", "Users and Identity Management")
 
     return jsonify({
         "message": "Login successful",
@@ -1096,7 +1183,7 @@ def update_user(user_id):
     for field, value in updates.items():
         setattr(user, field, value)
     try:
-        db.session.commit()
+        commit_audited("USER_UPDATED", f"User {user_id} profile updated", "Users and Identity Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Email already registered"}), 409
@@ -1151,7 +1238,7 @@ def delete_user(user_id):
         if result.rowcount != 1:
             db.session.rollback()
             return jsonify({"error": "User deletion conflicts with current administrator state"}), 409
-        db.session.commit()
+        commit_audited("USER_DELETED", f"User {user_id} deleted", "Users and Identity Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({
@@ -1316,7 +1403,8 @@ def register_user():
 
     try:
         db.session.add(new_user)
-        db.session.commit()
+        db.session.flush()
+        commit_audited("USER_CREATED", f"User {new_user.id} created", "Users and Identity Management")
 
     except IntegrityError:
         db.session.rollback()
@@ -1392,6 +1480,8 @@ def require_incident_roles(*roles):
             if not 0 < user_id <= 9223372036854775807:
                 return jsonify({"error": "Invalid user identity"}), 401
             user = db.session.get(User, user_id)
+            if user is not None:
+                g.audit_user_id = user.id
             if user is None or user.account_status != "Active":
                 return jsonify({"error": "Invalid or inactive account"}), 401
             if user.role not in roles:
@@ -1477,7 +1567,8 @@ def create_incident():
     incident = Incident(**values, status="Open")
     db.session.add(incident)
     try:
-        db.session.commit()
+        db.session.flush()
+        commit_audited("INCIDENT_CREATED", f"Incident {incident.id} created", "Incident Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Incident conflicts with current User or Asset records"}), 409
@@ -1515,11 +1606,10 @@ def assign_incident(incident_id):
         return jsonify({"error": "Incident is already assigned to this analyst"}), 409
     incident.assigned_analyst_id = analyst.id
     try:
-        db.session.commit()
+        commit_audited("INCIDENT_ASSIGNED", f"Incident {incident.id} assigned to analyst {analyst.id}", "Incident Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Assignment conflicts with current User records"}), 409
-    # Automatic audit delivery awaits the owning Service 5 contract; do not fabricate a log.
     return jsonify({"message": "Incident assigned successfully", "incident_id": incident.id,
                     "incident": serialize_incident(incident)}), 200
 
@@ -1552,7 +1642,7 @@ def update_incident_status(incident_id):
         if result.rowcount != 1:
             db.session.rollback()
             return jsonify({"error": "Incident status or assignment changed; retrieve it and retry"}), 409
-        db.session.commit()
+        commit_audited("INCIDENT_STATUS_CHANGED", f"Incident {incident.id}: {previous} -> {status}", "Incident Management")
         db.session.refresh(incident)
     except IntegrityError:
         db.session.rollback()
@@ -1576,7 +1666,8 @@ def add_incident_note(incident_id):
     note = InvestigationNote(incident_id=incident.id, analyst_id=int(get_jwt_identity()), content=content)
     db.session.add(note)
     try:
-        db.session.commit()
+        db.session.flush()
+        commit_audited("INVESTIGATION_NOTE_CREATED", f"Note {note.id} added to incident {incident.id}", "Incident Management")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Investigation note conflicts with current Incident or User records"}), 409
@@ -1602,6 +1693,8 @@ def require_threat_roles(*roles):
             if not valid_record_id(user_id):
                 return jsonify({"error": "Invalid user identity"}), 401
             user = db.session.get(User, user_id)
+            if user is not None:
+                g.audit_user_id = user.id
             if user is None or user.account_status != "Active":
                 return jsonify({"error": "Invalid or inactive account"}), 401
             if user.role not in roles:
@@ -1682,7 +1775,8 @@ def create_threat():
     threat = Threat(**values)
     db.session.add(threat)
     try:
-        db.session.commit()
+        db.session.flush()
+        commit_audited("THREAT_CREATED", f"Threat {threat.id} created", "Threat Intelligence")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "A threat with this type and value already exists or conflicts with stored records"}), 409
@@ -1745,7 +1839,7 @@ def update_threat(threat_id):
     for field, value in values.items():
         setattr(threat, field, value)
     try:
-        db.session.commit()
+        commit_audited("THREAT_UPDATED", f"Threat {threat.id} updated", "Threat Intelligence")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Threat update conflicts with stored records"}), 409
@@ -1761,11 +1855,126 @@ def delete_threat(threat_id):
         return jsonify({"error": "Threat not found"}), 404
     db.session.delete(threat)
     try:
-        db.session.commit()
+        commit_audited("THREAT_DELETED", f"Threat {threat_id} deleted", "Threat Intelligence")
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Threat is referenced by another record"}), 409
     return jsonify({"message": "Threat indicator deleted successfully", "threat_id": threat_id}), 200
+
+
+AUDIT_SEVERITIES = ("Information", "Warning", "Error", "Critical")
+AUDIT_CREATE_FIELDS = {"user_id", "action", "description", "severity", "related_service"}
+
+
+def serialize_audit_log(entry):
+    return {"id": entry.id, "user_id": entry.user_id, "action": entry.action,
+            "description": entry.description, "timestamp": serialize_user_timestamp(entry.timestamp),
+            "severity": entry.severity, "related_service": entry.related_service}
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def create_log():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) != AUDIT_CREATE_FIELDS:
+        return jsonify({"error": "Exactly user_id, action, description, severity and related_service are required"}), 400
+    if not valid_record_id(data["user_id"]) or db.session.get(User, data["user_id"]) is None:
+        return jsonify({"error": "user_id must reference an existing user"}), 400
+    values = {"user_id": data["user_id"]}
+    for field in ("action", "description", "related_service"):
+        values[field], error = incident_text(data[field], field, 10000 if field == "description" else 100,
+                                             multiline=field == "description")
+        if error:
+            return jsonify({"error": error}), 400
+    values["severity"], error = normalize_asset_choice(data["severity"], AUDIT_SEVERITIES, "severity")
+    if error:
+        return jsonify({"error": error}), 400
+    entry = AuditLog(**values)
+    db.session.add(entry)
+    try:
+        db.session.flush()
+        commit_audited("AUDIT_LOG_CREATED", f"Administrator created log {entry.id}", "Security Audit Logging")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Log conflicts with current User records"}), 409
+    return jsonify({"message": "Security log created successfully", "log_id": entry.id,
+                    "log": serialize_audit_log(entry)}), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_logs():
+    entries = db.session.execute(db.select(AuditLog).order_by(AuditLog.timestamp, AuditLog.id)).scalars()
+    return jsonify([serialize_audit_log(entry) for entry in entries]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs/search", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR, ROLE_SECURITY_ANALYST)
+def search_logs():
+    allowed = {"user_id", "date", "action", "severity", "related_service"}
+    if set(request.args) - allowed:
+        return jsonify({"error": "Unsupported security log search filters"}), 400
+    statement = db.select(AuditLog).order_by(AuditLog.timestamp, AuditLog.id)
+    for field in request.args:
+        if len(request.args.getlist(field)) != 1:
+            return jsonify({"error": f"Repeated search filter: {field}"}), 400
+        value, error = incident_text(request.args[field], field, 100)
+        if error:
+            return jsonify({"error": error}), 400
+        if field == "user_id":
+            if not re.fullmatch(r"[1-9][0-9]{0,18}", value) or not valid_record_id(int(value)):
+                return jsonify({"error": "user_id must be a positive integer"}), 400
+            statement = statement.where(AuditLog.user_id == int(value))
+        elif field == "date":
+            try:
+                if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                    raise ValueError
+                datetime.strptime(value, "%Y-%m-%d")
+            except ValueError:
+                return jsonify({"error": "date must be a valid UTC calendar date (YYYY-MM-DD)"}), 400
+            statement = statement.where(func.date(AuditLog.timestamp) == value)
+        elif field == "severity":
+            value, error = normalize_asset_choice(value, AUDIT_SEVERITIES, "severity")
+            if error:
+                return jsonify({"error": error}), 400
+            statement = statement.where(AuditLog.severity == value)
+        else:
+            statement = statement.where(getattr(AuditLog, field).icontains(value, autoescape=True))
+    return jsonify([serialize_audit_log(entry) for entry in db.session.execute(statement).scalars()]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs/user/<int:user_id>", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_logs_by_user(user_id):
+    if not valid_record_id(user_id) or db.session.get(User, user_id) is None:
+        return jsonify({"error": "User not found"}), 404
+    entries = db.session.execute(db.select(AuditLog).where(AuditLog.user_id == user_id)
+                                 .order_by(AuditLog.timestamp, AuditLog.id)).scalars()
+    return jsonify([serialize_audit_log(entry) for entry in entries]), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs/<int:log_id>", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR, ROLE_SECURITY_ANALYST)
+def get_log(log_id):
+    entry = db.session.get(AuditLog, log_id) if valid_record_id(log_id) else None
+    if entry is None:
+        return jsonify({"error": "Security log not found"}), 404
+    return jsonify(serialize_audit_log(entry)), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/logs/<int:log_id>", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def delete_log(log_id):
+    entry = db.session.get(AuditLog, log_id) if valid_record_id(log_id) else None
+    if entry is None:
+        return jsonify({"error": "Security log not found"}), 404
+    db.session.delete(entry)
+    try:
+        commit_audited("AUDIT_LOG_DELETED", f"Administrator deleted log {log_id}", "Security Audit Logging")
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Security log is referenced by another record"}), 409
+    return jsonify({"message": "Security log deleted successfully", "log_id": log_id}), 200
 
 
 # Start database and server

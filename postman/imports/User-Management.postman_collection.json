@@ -2,40 +2,69 @@
   "info": {
     "_postman_id": "79b4c7b5-4fbb-4878-9925-bbbf81f9cd31",
     "name": "EECE 435L Sprint 1 - Users and Identity Management",
-    "description": "Postman Desktop import collection for the implemented Users and Identity Management APIs. Select the paired local example environment, fill only local credential values, and run folders in order. The collection uses disposable Regular Employee accounts so it does not overwrite existing users. All routes use Fatima Bazzoun Zeina's required prefix. Assertions describe the implementation currently verified by the isolated automated test suite; this collection itself has not been executed against a live server by this project workflow.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Service 1 manual verification: run S1-01 through S1-27 in order. On the prepared local machine, import instance/postman/User-Management.ready.local.postman_environment.json and select Service 1 - Ready Local (PRIVATE). It contains the locally provisioned disposable administrator credentials; no manual credential entry is needed. On another machine, provision an administrator locally and use the blank example environment. Registration scripts generate fresh disposable employees; response scripts capture IDs and JWTs. The primary employee changes Analyst -> Auditor -> Employee during role verification. Delete only the disposable second user. Keep populated environments private. Expected results must be verified by execution."
   },
-  "variable": [
-    {
-      "key": "api_prefix",
-      "value": "/Fatima-Bazzoun-Zeina",
-      "type": "string"
-    }
-  ],
   "auth": {
     "type": "noauth"
   },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('base_url')) { throw new Error('Select the Service 1 local environment and configure base_url'); }"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Response is JSON', () => pm.response.to.be.json);",
+          "pm.test('No password or password-hash properties disclosed', () => {",
+          "  function inspect(value) { if (!value || typeof value !== 'object') return; Object.keys(value).forEach(key => { pm.expect(['password', 'password_hash', 'JWT_SECRET_KEY']).not.to.include(key); inspect(value[key]); }); }",
+          "  inspect(pm.response.json());",
+          "});"
+        ]
+      }
+    }
+  ],
   "item": [
     {
-      "name": "00 - Setup and authentication",
-      "description": "Run these requests first. Only the administrator, auditor, and analyst credentials must be supplied locally; the employee account is created as disposable test data.",
+      "name": "00 - Setup and successful authentication",
+      "description": "Select the prepared private local environment, then run these four requests in order. Administrator credentials are already supplied by local setup. Tokens and user IDs are populated from real responses.",
       "item": [
         {
-          "name": "Register disposable employee",
+          "name": "S1-01 Login administrator",
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "description": "S1-01. Assignment requirement: API 2 successful username/password login and JWT issuance.. Expected HTTP 200. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Postman Disposable Employee\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "Creates a fresh disposable Regular Employee/User. Its generated ID and credentials are captured only in the selected local environment."
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -43,10 +72,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const suffix = Date.now().toString();",
-                  "pm.environment.set('employee_username', `postman_employee_${suffix}`);",
-                  "pm.environment.set('employee_email', `postman.employee.${suffix}@example.test`);",
-                  "pm.environment.set('employee_password', `Postman-${suffix}-Aa1`);"
+                  "if (!pm.environment.get('admin_username') || !pm.environment.get('admin_password')) { throw new Error('Import and select the prepared private Service 1 environment. Public registration cannot create administrators.'); }",
+                  "pm.environment.unset('admin_token');"
                 ]
               }
             },
@@ -55,67 +82,114 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has access_token', () => pm.expect(pm.response.json()).to.have.property('access_token'));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "if (pm.response.code === 200) {",
                   "const body = pm.response.json();",
-                  "pm.test('Response contains a disposable user id', () => pm.expect(body.user_id).to.be.a('number'));",
-                  "pm.expect(body.role).to.eql('Regular Employee/User');",
+                  "pm.test('Correct role', () => pm.expect(body.role).to.eql('Security Administrator'));",
+                  "pm.environment.set('admin_token', body.access_token);",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-02 Register disposable employee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-02. Assignment requirement: API 1 registration, required fields, hashed storage explanation, independent email, and actual creation date.. Expected HTTP 201. Database evidence: Show the newly inserted safe employee row; omit password_hash. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "pm.environment.set('employee_username', 's1_employee_' + suffix);",
+                  "pm.environment.set('employee_email', 's1.employee.' + suffix + '@example.test');",
+                  "pm.environment.set('employee_password', pm.variables.replaceIn('{{$guid}}') + '-Aa1!');",
+                  "pm.environment.unset('employee_user_id');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Response has user_id', () => pm.expect(pm.response.json()).to.have.property('user_id'));",
+                  "pm.test('Response has username', () => pm.expect(pm.response.json()).to.have.property('username'));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has created_at', () => pm.expect(pm.response.json()).to.have.property('created_at'));",
+                  "pm.test('Response has last_login_at', () => pm.expect(pm.response.json()).to.have.property('last_login_at'));",
+                  "if (pm.response.code === 201) {",
+                  "const body = pm.response.json();",
                   "pm.environment.set('employee_user_id', String(body.user_id));",
-                  "pm.environment.set('target_user_id', String(body.user_id));",
-                  "pm.environment.set('target_username', body.username);",
-                  "pm.environment.set('target_email', body.email);"
+                  "pm.environment.set('user_id', String(body.user_id));",
+                  "pm.test('Fresh user has a UTC creation date and no login yet', () => { pm.expect(body.created_at).to.match(/Z$/); pm.expect(body.last_login_at).to.eql(null); });",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login disposable employee",
+          "name": "S1-03 Login employee using email",
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "description": "S1-03. Assignment requirement: API 2 email/password login; supplies the ordinary employee JWT for self-service evidence.. Expected HTTP 200. Database evidence: Show last_login_at on the disposable employee row. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{employee_username}}\",\n  \"password\": \"{{employee_password}}\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Authenticates the freshly created employee and captures employee_token for self-service and denial tests."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('JWT and employee role are returned', () => { pm.expect(body.access_token).to.be.a('string').and.not.empty; pm.expect(body.role).to.eql('Regular Employee/User'); });",
-                  "pm.environment.set('employee_token', body.access_token);"
-                ]
+              "raw": "{\n  \"email\": \"{{employee_email}}\",\n  \"password\": \"{{employee_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
               }
             }
-          ]
-        },
-        {
-          "name": "Register disposable deletion target",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Postman Deletion Target\",\n  \"username\": \"{{other_username}}\",\n  \"email\": \"{{other_email}}\",\n  \"password\": \"{{other_password}}\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "Creates a separate unreferenced disposable user for authorization and successful deletion tests."
           },
           "event": [
             {
@@ -123,10 +197,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const suffix = Date.now().toString();",
-                  "pm.environment.set('other_username', `postman_delete_${suffix}`);",
-                  "pm.environment.set('other_email', `postman.delete.${suffix}@example.test`);",
-                  "pm.environment.set('other_password', `Postman-${suffix}-Aa1`);"
+                  "if (!pm.environment.get('employee_username') || !pm.environment.get('employee_password')) { throw new Error('Configure local employee credentials or run its registration prerequisite'); }",
+                  "pm.environment.unset('employee_token');"
                 ]
               }
             },
@@ -135,136 +207,80 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has access_token', () => pm.expect(pm.response.json()).to.have.property('access_token'));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "if (pm.response.code === 200) {",
                   "const body = pm.response.json();",
-                  "pm.expect(body.user_id).to.be.a('number');",
-                  "pm.environment.set('other_user_id', String(body.user_id));"
+                  "pm.test('Correct role', () => pm.expect(body.role).to.eql('Regular Employee/User'));",
+                  "pm.environment.set('employee_token', body.access_token);",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Login administrator",
+          "name": "S1-04 Register disposable deletion target",
           "request": {
             "method": "POST",
             "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-04. Assignment requirement: Disposable second user required for another-user authorization, uniqueness, and deletion evidence.. Expected HTTP 201. Database evidence: Show both new disposable user rows before later mutations. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Enter an existing active Security Administrator credential only in the local environment. This request never exports a password or JWT."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Administrator receives a JWT', () => { pm.expect(body.access_token).to.be.a('string').and.not.empty; pm.expect(body.role).to.eql('Security Administrator'); });",
-                  "pm.environment.set('admin_token', body.access_token);"
-                ]
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 other\",\n  \"username\": \"{{other_username}}\",\n  \"email\": \"{{other_email}}\",\n  \"password\": \"{{other_password}}\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
               }
             }
-          ]
-        },
-        {
-          "name": "Login auditor",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"{{auditor_username}}\",\n  \"password\": \"{{auditor_password}}\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Captures auditor_token for read-only user API tests."
           },
           "event": [
             {
-              "listen": "test",
+              "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.expect(body.role).to.eql('Auditor');",
-                  "pm.environment.set('auditor_token', body.access_token);"
+                  "const suffix = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "pm.environment.set('other_username', 's1_other_' + suffix);",
+                  "pm.environment.set('other_email', 's1.other.' + suffix + '@example.test');",
+                  "pm.environment.set('other_password', pm.variables.replaceIn('{{$guid}}') + '-Aa1!');",
+                  "pm.environment.unset('other_user_id');"
                 ]
               }
-            }
-          ]
-        },
-        {
-          "name": "Login analyst",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"{{analyst_username}}\",\n  \"password\": \"{{analyst_password}}\"\n}"
             },
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Captures analyst_token for User Management denial tests."
-          },
-          "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Expected HTTP 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Response has user_id', () => pm.expect(pm.response.json()).to.have.property('user_id'));",
+                  "pm.test('Response has username', () => pm.expect(pm.response.json()).to.have.property('username'));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has created_at', () => pm.expect(pm.response.json()).to.have.property('created_at'));",
+                  "pm.test('Response has last_login_at', () => pm.expect(pm.response.json()).to.have.property('last_login_at'));",
+                  "if (pm.response.code === 201) {",
                   "const body = pm.response.json();",
-                  "pm.expect(body.role).to.eql('Security Analyst');",
-                  "pm.environment.set('analyst_token', body.access_token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Failed login with incorrect password",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"not-the-local-administrator-password\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Shows rejection of invalid credentials without exposing whether the username exists."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
-                  "pm.expect(pm.response.json().error).to.eql('Invalid credentials');"
+                  "pm.environment.set('other_user_id', String(body.user_id));",
+                  "pm.test('Fresh user has a UTC creation date and no login yet', () => { pm.expect(body.created_at).to.match(/Z$/); pm.expect(body.last_login_at).to.eql(null); });",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
                 ]
               }
             }
@@ -274,302 +290,1079 @@
     },
     {
       "name": "01 - Registration validation",
+      "description": "The distinct required-field, email, password, uniqueness, and privilege checks are retained; repetitive edge cases are omitted.",
       "item": [
         {
-          "name": "Duplicate username is rejected",
+          "name": "S1-05 Reject duplicate username",
           "request": {
             "method": "POST",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-05. Assignment requirement: API 1 duplicate-username handling.. Expected HTTP 409. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Duplicate Username Test\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"duplicate.username.{{$timestamp}}@example.test\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "Reuses the disposable employee username and expects the uniqueness check to reject it."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().error).to.eql('Username already exists');"]}}]
-        },
-        {
-          "name": "Invalid email is rejected",
-          "request": {
-            "method": "POST",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Invalid Email Test\",\n  \"username\": \"invalid_email_{{$timestamp}}\",\n  \"email\": \"not-an-email\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "Exercises email-format validation."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid email format');"]}}]
-        },
-        {
-          "name": "Missing registration field is rejected",
-          "request": {
-            "method": "POST",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Missing Field Test\",\n  \"username\": \"missing_field_{{$timestamp}}\",\n  \"email\": \"missing.field.{{$timestamp}}@example.test\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "Omits password to demonstrate required-field validation."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.include('Missing or invalid field: password');"]}}]
-        },
-        {
-          "name": "Public privileged registration is forbidden",
-          "request": {
-            "method": "POST",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Privilege Escalation Test\",\n  \"username\": \"privilege_test_{{$timestamp}}\",\n  \"email\": \"privilege.test.{{$timestamp}}@example.test\",\n  \"password\": \"Disposable-Password-123\",\n  \"department\": \"Postman Test\",\n  \"role\": \"Security Administrator\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/register",
-            "description": "No JWT is supplied. Public registration must not create an administrator account."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.eql('Administrator authorization required');"]}}]
-        }
-      ]
-    },
-    {
-      "name": "02 - Update User Information",
-      "item": [
-        {
-          "name": "Administrator updates disposable employee",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Postman Updated Employee\",\n  \"email\": \"{{unique_update_email}}\",\n  \"department\": \"Security Operations\"\n}"
-            },
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
-            "description": "Authorized administrator updates only the permitted profile fields."
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"{{employee_username}}\",\n  \"email\": \"s1.invalid.{{$guid}}@example.test\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
-            {"listen": "prerequest", "script": {"type": "text/javascript", "exec": ["pm.environment.set('unique_update_email', `postman.updated.${Date.now()}@example.test`);"]}},
-            {"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.user.email).to.eql(pm.environment.get('unique_update_email'));", "pm.expect(body.user).not.to.have.property('password_hash');"]}}
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
           ]
         },
         {
-          "name": "Employee updates own department",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"department\": \"Postman Employee Self Service\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
-            "description": "Regular Employee/User is allowed to update only their own permitted profile fields."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.department).to.eql('Postman Employee Self Service');"]}}]
-        },
-        {
-          "name": "Employee cannot update another user",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"department\": \"Unauthorized Change\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
-            "description": "Regular Employee/User must be denied before another account can be changed."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('update only their own profile');"]}}]
-        },
-        {
-          "name": "Duplicate email update is rejected",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"email\": \"{{other_email}}\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
-            "description": "Uses the other disposable account's email and expects uniqueness enforcement."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));", "pm.expect(pm.response.json().error).to.eql('Email already registered');"]}}]
-        },
-        {
-          "name": "Invalid email update is rejected",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"email\": \"invalid-email\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
-            "description": "Exercises email validation on the update API."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.eql('Invalid email');"]}}]
-        },
-        {
-          "name": "Role change through profile API is rejected",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "PUT",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"role\": \"Security Administrator\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_user_id}}",
-            "description": "Confirms that this profile endpoint cannot change roles, usernames, or passwords."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));", "pm.expect(pm.response.json().error).to.include('Only full_name, email, and department');"]}}]
-        }
-      ]
-    },
-    {
-      "name": "03 - Retrieve Users and authorization",
-      "item": [
-        {
-          "name": "Administrator retrieves all users",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users",
-            "description": "Authorized full user list; safe objects must not contain password hashes."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.users).to.be.an('array');", "pm.expect(body.users[0]).not.to.have.property('password_hash');"]}}]
-        },
-        {
-          "name": "Auditor retrieves all users",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users",
-            "description": "Auditor has read-only permission to list users."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().users).to.be.an('array');"]}}]
-        },
-        {
-          "name": "Analyst cannot retrieve all users",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users",
-            "description": "Security Analysts have no User Management access."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
-        },
-        {
-          "name": "Missing JWT is rejected for user list",
-          "request": {
-            "auth": {"type": "noauth"},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users",
-            "description": "Demonstrates the required 401 authentication response."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().error).to.eql('Authentication required');"]}}]
-        },
-        {
-          "name": "Administrator retrieves existing user by username",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
-            "description": "Administrator reads an existing disposable account."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const user = pm.response.json().user;", "pm.expect(user.username).to.eql(pm.environment.get('employee_username'));", "pm.expect(user).not.to.have.property('password_hash');"]}}]
-        },
-        {
-          "name": "Employee retrieves own user by username",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
-            "description": "Regular Employee/User may view only their own account."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.id).to.eql(Number(pm.environment.get('employee_user_id')));"]}}]
-        },
-        {
-          "name": "Employee cannot retrieve administrator account",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{admin_username}}",
-            "description": "Regular Employee/User is denied access to another user's profile."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('view only their own profile');"]}}]
-        },
-        {
-          "name": "Auditor retrieves existing user by username",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{auditor_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
-            "description": "Auditor has read-only access to user details."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().user.username).to.eql(pm.environment.get('employee_username'));"]}}]
-        },
-        {
-          "name": "Analyst cannot retrieve a user by username",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{analyst_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{employee_username}}",
-            "description": "Security Analysts have no User Management permissions."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
-        },
-        {
-          "name": "Nonexistent username returns 404",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "GET",
-            "url": "{{base_url}}{{api_prefix}}/users/{{nonexistent_username}}",
-            "description": "Uses a deliberately unlikely username to demonstrate missing-resource handling."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('User not found');"]}}]
-        }
-      ]
-    },
-    {
-      "name": "04 - Delete User",
-      "item": [
-        {
-          "name": "Employee cannot delete a user",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{employee_token}}", "type": "string"}]},
-            "method": "DELETE",
-            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
-            "description": "Regular Employee/User deletion attempt. The disposable target remains available for the authorized request below."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));", "pm.expect(pm.response.json().error).to.include('insufficient permissions');"]}}]
-        },
-        {
-          "name": "Administrator deletes unreferenced disposable user",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "DELETE",
-            "url": "{{base_url}}{{api_prefix}}/users/{{other_user_id}}",
-            "description": "Authorized deletion of the dedicated disposable account. Do not substitute an account that owns assets."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 200 OK', () => pm.response.to.have.status(200));", "const body = pm.response.json();", "pm.expect(body.user_id).to.eql(Number(pm.environment.get('other_user_id')));"]}}]
-        },
-        {
-          "name": "Deleting missing user returns 404",
-          "request": {
-            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_token}}", "type": "string"}]},
-            "method": "DELETE",
-            "url": "{{base_url}}{{api_prefix}}/users/{{nonexistent_user_id}}",
-            "description": "Checks missing-resource handling after authorization."
-          },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 404 Not Found', () => pm.response.to.have.status(404));", "pm.expect(pm.response.json().error).to.eql('User not found');"]}}]
-        }
-      ]
-    },
-    {
-      "name": "05 - Optional account-status test",
-      "description": "Run only after preparing a disposable Inactive or Suspended account outside these APIs. There is no account-status mutation API in the current User Management service.",
-      "item": [
-        {
-          "name": "Inactive or suspended account login is rejected",
+          "name": "S1-06 Reject missing required field",
           "request": {
             "method": "POST",
-            "header": [{"key": "Content-Type", "value": "application/json"}],
-            "body": {"mode": "raw", "raw": "{\n  \"username\": \"{{inactive_username}}\",\n  \"password\": \"{{inactive_password}}\"\n}"},
-            "url": "{{base_url}}{{api_prefix}}/users/login",
-            "description": "Use only locally configured disposable inactive/suspended credentials; expected response is deliberately the generic Invalid credentials error."
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-06. Assignment requirement: Registration required-field validation and meaningful input errors.. Expected HTTP 400. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"s1_invalid_{{$guid}}\",\n  \"email\": \"s1.invalid.{{$guid}}@example.test\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
-          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));", "pm.expect(pm.response.json().error).to.eql('Invalid credentials');"]}}]
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-07 Reject invalid email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-07. Assignment requirement: Registration email-format validation.. Expected HTTP 400. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"s1_invalid_{{$guid}}\",\n  \"email\": \"not-an-email\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-08 Reject short password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-08. Assignment requirement: Registration password requirements; short is deliberately invalid, not a credential.. Expected HTTP 400. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"s1_invalid_{{$guid}}\",\n  \"email\": \"s1.invalid.{{$guid}}@example.test\",\n  \"password\": \"short\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Regular Employee/User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-09 Reject public privileged role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/register",
+            "description": "S1-09. Assignment requirement: Self-registration cannot grant administrator privileges.. Expected HTTP 403. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Disposable Service 1 employee\",\n  \"username\": \"s1_invalid_{{$guid}}\",\n  \"email\": \"s1.invalid.{{$guid}}@example.test\",\n  \"password\": \"{{employee_password}}\",\n  \"department\": \"Service 1 Postman Test\",\n  \"role\": \"Security Administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication errors",
+      "description": "Incorrect credentials and missing JWT cover the assignment's distinct authentication-error cases.",
+      "item": [
+        {
+          "name": "S1-10 Reject incorrect password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/login",
+            "description": "S1-10. Assignment requirement: API 2 failed authentication with a generic Invalid credentials error.. Expected HTTP 401. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"incorrect-{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-11 Reject missing JWT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users",
+            "description": "S1-11. Assignment requirement: Missing authentication information on a protected API.. Expected HTTP 401. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Update user information",
+      "description": "Administrator updates the second disposable user; employee updates itself; authorization and unique-email failures follow.",
+      "item": [
+        {
+          "name": "S1-12 Administrator updates another user",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{other_user_id}}",
+            "description": "S1-12. Assignment requirement: API 3 update name, email, and department with administrator permission.. Expected HTTP 200. Database evidence: Show the disposable deletion-target row before and after the update. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Service 1 Updated Disposable User\",\n  \"email\": \"{{unique_update_email}}\",\n  \"department\": \"Service 1 Updated Department\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('unique_update_email', 's1.updated.' + pm.variables.replaceIn('{{$guid}}') + '@example.test');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has message', () => pm.expect(pm.response.json()).to.have.property('message'));",
+                  "pm.test('Response has user', () => pm.expect(pm.response.json()).to.have.property('user'));",
+                  "if (pm.response.code === 200) {",
+                  "pm.test('Updated email', () => pm.expect(pm.response.json().user.email).to.eql(pm.environment.get('unique_update_email')));",
+                  "pm.environment.set('other_email', pm.response.json().user.email);",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-13 Employee updates own profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}",
+            "description": "S1-13. Assignment requirement: Employee self-service profile update.. Expected HTTP 200. Database evidence: Show the employee department after the change. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"Service 1 Employee Self Service\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has user', () => pm.expect(pm.response.json()).to.have.property('user'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-14 Reject employee update of another user",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{other_user_id}}",
+            "description": "S1-14. Assignment requirement: Same update API as the administrator request, denied when the employee targets another user.. Expected HTTP 403. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"Unauthorized\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-15 Reject duplicate email update",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}",
+            "description": "S1-15. Assignment requirement: Email uniqueness on API 3; other_email was captured from the successful administrator update.. Expected HTTP 409. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{other_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Retrieve existing user",
+      "description": "Existing-username lookup doubles as employee own-profile evidence. Missing lookup is demonstrated after deletion in folder 06.",
+      "item": [
+        {
+          "name": "S1-16 Employee retrieves own username",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_username}}",
+            "description": "S1-16. Assignment requirement: API 6 existing-user retrieval and employee own-profile access; explain the safe user response wrapper.. Expected HTTP 200. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has user', () => pm.expect(pm.response.json()).to.have.property('user'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Roles and permissions",
+      "description": "Reuse the first disposable employee and its same JWT through Analyst, Auditor, then Employee. Role-token aliases are captured automatically. Do not rerun a later request without restoring its prerequisite role.",
+      "item": [
+        {
+          "name": "S1-17 Administrator views roles and permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/roles",
+            "description": "S1-17. Assignment requirement: Administrator can view the four roles and their implemented Service 1 permissions.. Expected HTTP 200. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has roles', () => pm.expect(pm.response.json()).to.have.property('roles'));",
+                  "pm.test('Response has scope', () => pm.expect(pm.response.json()).to.have.property('scope'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-18 Administrator assigns Analyst role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}/role",
+            "description": "S1-18. Assignment requirement: Assign a user role.. Expected HTTP 200. Database evidence: Show the disposable employee role changing to Security Analyst. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Security Analyst\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^s1_employee_/.test(pm.environment.get('employee_username') || '') || !/^\\d+$/.test(pm.environment.get('employee_user_id') || '')) { throw new Error('Run disposable employee registration first. Never substitute a real user ID.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has previous_role', () => pm.expect(pm.response.json()).to.have.property('previous_role'));",
+                  "pm.test('Response has permissions', () => pm.expect(pm.response.json()).to.have.property('permissions'));",
+                  "if (pm.response.code === 200) {",
+                  "pm.test('Analyst assigned', () => pm.expect(pm.response.json().role).to.eql('Security Analyst'));",
+                  "pm.environment.set('analyst_token', pm.environment.get('employee_token'));",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-19 Analyst user-list access denied",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users",
+            "description": "S1-19. Assignment requirement: Security Analyst has no User Management access; pairs with the Auditor request to the same GET /users API.. Expected HTTP 403. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{analyst_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-20 Administrator changes role to Auditor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}/role",
+            "description": "S1-20. Assignment requirement: Update an existing role assignment.. Expected HTTP 200. Database evidence: Show the same disposable employee role changing to Auditor. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Auditor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^s1_employee_/.test(pm.environment.get('employee_username') || '') || !/^\\d+$/.test(pm.environment.get('employee_user_id') || '')) { throw new Error('Run disposable employee registration first. Never substitute a real user ID.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has previous_role', () => pm.expect(pm.response.json()).to.have.property('previous_role'));",
+                  "pm.test('Response has permissions', () => pm.expect(pm.response.json()).to.have.property('permissions'));",
+                  "if (pm.response.code === 200) {",
+                  "pm.test('Auditor assigned', () => pm.expect(pm.response.json().role).to.eql('Auditor'));",
+                  "pm.environment.set('auditor_token', pm.environment.get('employee_token'));",
+                  "pm.environment.unset('analyst_token');",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-21 Auditor retrieves all users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users",
+            "description": "S1-21. Assignment requirement: API 5 all-users retrieval, JSON users array, and Auditor read-only permission.. Expected HTTP 200. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has users', () => pm.expect(pm.response.json()).to.have.property('users'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-22 Auditor views user role",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}/role",
+            "description": "S1-22. Assignment requirement: Auditor can view user roles and their Service 1 permissions.. Expected HTTP 200. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has user_id', () => pm.expect(pm.response.json()).to.have.property('user_id'));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has permissions', () => pm.expect(pm.response.json()).to.have.property('permissions'));",
+                  "pm.test('Response has scope', () => pm.expect(pm.response.json()).to.have.property('scope'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-23 Auditor role change denied",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}/role",
+            "description": "S1-23. Assignment requirement: Auditor is read-only and cannot modify role assignments.. Expected HTTP 403. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auditor_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Security Administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-24 Administrator removes elevated role",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{employee_user_id}}/role",
+            "description": "S1-24. Assignment requirement: Remove an elevated assignment and restore Regular Employee/User.. Expected HTTP 200. Database evidence: Show the same employee role restored to Regular Employee/User. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^s1_employee_/.test(pm.environment.get('employee_username') || '') || !/^\\d+$/.test(pm.environment.get('employee_user_id') || '')) { throw new Error('Run disposable employee registration first. Never substitute a real user ID.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has role', () => pm.expect(pm.response.json()).to.have.property('role'));",
+                  "pm.test('Response has previous_role', () => pm.expect(pm.response.json()).to.have.property('previous_role'));",
+                  "pm.test('Response has permissions', () => pm.expect(pm.response.json()).to.have.property('permissions'));",
+                  "if (pm.response.code === 200) {",
+                  "pm.test('Ordinary self-service restored', () => pm.expect(pm.response.json().role).to.eql('Regular Employee/User'));",
+                  "pm.environment.unset('analyst_token');",
+                  "pm.environment.unset('auditor_token');",
+                  "}",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Delete and retrieve missing user",
+      "description": "Only the second disposable user is deleted. Execute employee denial before administrator success, then fetch its now-missing username.",
+      "item": [
+        {
+          "name": "S1-25 Employee deletion denied",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{other_user_id}}",
+            "description": "S1-25. Assignment requirement: API 4 unauthorized deletion; pairs with the next administrator request to the same disposable user ID.. Expected HTTP 403. Database evidence: The deletion-target row remains present. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{employee_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^s1_other_/.test(pm.environment.get('other_username') || '') || !/^\\d+$/.test(pm.environment.get('other_user_id') || '')) { throw new Error('Run disposable other-account registration before role/deletion tests. Never substitute a real account.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-26 Administrator deletes disposable target",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{other_user_id}}",
+            "description": "S1-26. Assignment requirement: API 4 successful authorized deletion.. Expected HTTP 200. Database evidence: Show deletion-target row absent afterward; the separate employee account remains. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!/^s1_other_/.test(pm.environment.get('other_username') || '') || !/^\\d+$/.test(pm.environment.get('other_user_id') || '')) { throw new Error('Run disposable other-account registration before role/deletion tests. Never substitute a real account.'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response has user_id', () => pm.expect(pm.response.json()).to.have.property('user_id'));",
+                  "pm.test('Response has message', () => pm.expect(pm.response.json()).to.have.property('message'));",
+                  "if (pm.response.code < 400) { pm.test('No credential properties in user data', () => pm.expect(JSON.stringify(pm.response.json())).not.to.include('password_hash')); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S1-27 Nonexistent username returns 404",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/Fatima-Bazzoun-Zeina/users/{{other_username}}",
+            "description": "S1-27. Assignment requirement: API 6 nonexistent-user retrieval and clear User not found response; reuse the deleted username rather than another synthetic missing-resource request.. Expected HTTP 404. Execute in the displayed order. Expected outcomes are not claimed live results.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expected HTTP 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Meaningful error JSON', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

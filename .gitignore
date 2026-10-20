@@ -3,5 +3,34 @@
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
+venv/
+.pytest_cache/
+tests/
+test_*.py
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+instance/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+**/backups/
+*.bak
+*.log
+*.tmp
+~$*
+.vscode/
+.idea/
+screenshots/
+# Only sanitized example environments belong in Git.
+*.postman_environment.json
+!*.example.postman_environment.json
+postman/environments/*PRIVATE*.environment.yaml
 Final Project Fall 2026-2027-Sprint 1.docx
 requirement.text

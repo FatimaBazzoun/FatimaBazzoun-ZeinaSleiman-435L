@@ -9,6 +9,8 @@ from flask_jwt_extended import (
     jwt_required,
 )
 import ipaddress
+import hashlib
+import hmac
 import json
 import os
 from dotenv import load_dotenv
@@ -100,6 +102,14 @@ class User(db.Model):
     department = db.Column(db.String(100), nullable=False)#required
     role = db.Column(db.String(50), nullable=False)#required
     account_status = db.Column(db.String(20), default="Active")
+    # Existing records may have unknown dates. Never fabricate a historical date.
+    created_at = db.Column(db.DateTime, nullable=True,
+                           default=lambda: datetime.now(timezone.utc))
+    last_login_at = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (
+        db.Index("ux_user_username_ci", func.lower(username), unique=True),
+        db.Index("ux_user_email_ci", func.lower(email), unique=True),
+    )
     owned_assets = db.relationship(
         "Asset",
         foreign_keys=lambda: [Asset.owner_id],
@@ -129,6 +139,45 @@ class AssetHistory(db.Model):
     __table_args__ = (
         db.Index("ix_asset_history_asset_id_timestamp", "asset_id", "timestamp"),
     )
+
+
+def account_token_binding(user):
+    """Bind newly issued JWTs to an account without exporting its hash."""
+    material = f"{user.id}:{user.password_hash}".encode("utf-8")
+    secret = app.config["JWT_SECRET_KEY"]
+    if isinstance(secret, str):
+        secret = secret.encode("utf-8")
+    return hmac.new(secret, material, hashlib.sha256).hexdigest()
+
+
+@jwt.additional_claims_loader
+def bind_user_token(identity):
+    try:
+        user = db.session.get(User, int(identity))
+    except (TypeError, ValueError):
+        return {}
+    return {"account_binding": account_token_binding(user)} if user is not None else {}
+
+
+@jwt.token_verification_loader
+def verify_account_binding(_header, payload):
+    # Previously issued tokens remain compatible until their normal expiration.
+    # New tokens cannot authenticate a replacement account if SQLite reuses an ID.
+    binding = payload.get("account_binding")
+    if binding is None:
+        return True
+    try:
+        user = db.session.get(User, int(payload.get("sub")))
+    except (TypeError, ValueError):
+        return False
+    return (user is not None and isinstance(binding, str)
+            and re.fullmatch(r"[0-9a-f]{64}", binding) is not None
+            and hmac.compare_digest(binding, account_token_binding(user)))
+
+
+@jwt.token_verification_failed_loader
+def invalid_account_binding(_header, _payload):
+    return jsonify({"error": "Invalid authentication token"}), 401
 
 # Check permissions before accessing asset APIs
 def require_asset_roles(*allowed_roles):
@@ -174,8 +223,54 @@ ROLE_SECURITY_ADMINISTRATOR = "Security Administrator"
 ROLE_SECURITY_ANALYST = "Security Analyst"
 ROLE_REGULAR_EMPLOYEE = "Regular Employee/User"
 ROLE_AUDITOR = "Auditor"
+USER_ROLES = (
+    ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST,
+    ROLE_REGULAR_EMPLOYEE, ROLE_AUDITOR,
+)
+# This catalog describes only implemented Service 1 capabilities. Other service
+# permissions remain the responsibility of those services and their owners.
+USER_PERMISSIONS = {
+    ROLE_SECURITY_ADMINISTRATOR: (
+        "users.register", "users.read", "users.list", "users.update",
+        "users.delete", "roles.read", "roles.assign", "roles.update", "roles.remove",
+    ),
+    ROLE_SECURITY_ANALYST: (),
+    ROLE_REGULAR_EMPLOYEE: (
+        "users.register_self", "users.read_own", "users.update_own", "roles.read_own",
+    ),
+    ROLE_AUDITOR: ("users.read", "users.list", "roles.read"),
+}
 USER_PROFILE_FIELDS = {"full_name", "email", "department"}
 EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+MAX_PASSWORD_LENGTH = 1024
+
+
+def valid_user_email(value):
+    """Accept conventional mailbox addresses, including plus-addressing."""
+    if not EMAIL_PATTERN.fullmatch(value):
+        return False
+    local, domain = value.rsplit("@", 1)
+    if (len(local) > 64 or local.startswith(".") or local.endswith(".")
+            or ".." in local
+            or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+", local)):
+        return False
+    labels = domain.split(".")
+    return (len(labels) >= 2
+            and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                    for label in labels)
+            and bool(re.fullmatch(r"[A-Za-z]{2,63}", labels[-1])))
+
+
+def contains_control_characters(value):
+    return any(ord(character) < 32 or ord(character) == 127 for character in value)
+
+
+def serialize_user_timestamp(value):
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def serialize_user(user):
@@ -189,6 +284,8 @@ def serialize_user(user):
         "department": user.department,
         "role": user.role,
         "account_status": user.account_status,
+        "created_at": serialize_user_timestamp(user.created_at),
+        "last_login_at": serialize_user_timestamp(user.last_login_at),
     }
 
 
@@ -258,6 +355,60 @@ def owned_asset_count(user_id):
         .select_from(Asset)
         .where(Asset.owner_id == user_id)
     ).scalar_one()
+
+
+def user_role_response(user):
+    return {
+        "user_id": user.id,
+        "role": user.role,
+        "permissions": list(USER_PERMISSIONS.get(user.role, ())),
+        "scope": "Users and Identity Management",
+    }
+
+
+def change_user_role(user_id, operation):
+    """Keep a single primary role; removal restores ordinary self-service."""
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+
+    if operation == "remove":
+        if request.get_data():
+            return jsonify({"error": "Role removal does not accept a request body"}), 400
+        new_role = ROLE_REGULAR_EMPLOYEE
+    else:
+        data = request.get_json(silent=True)
+        if (not isinstance(data, dict) or set(data) != {"role"}
+                or not isinstance(data["role"], str)):
+            return jsonify({"error": "Exactly one JSON role field is required"}), 400
+        new_role = data["role"].strip()
+        if new_role not in USER_ROLES:
+            return jsonify({"error": "Invalid role"}), 400
+        if operation == "assign" and user.role != ROLE_REGULAR_EMPLOYEE:
+            return jsonify({"error": "An elevated role is already assigned; use PUT"}), 409
+
+    previous_role = user.role
+    if previous_role == new_role:
+        return jsonify({"error": "No role changes detected"}), 400
+
+    # A conditional SQL update checks the administrator count in the same
+    # database statement as the mutation, including concurrent SQLite writers.
+    statement = db.update(User).where(User.id == user_id, User.role == previous_role)
+    if (previous_role == ROLE_SECURITY_ADMINISTRATOR
+            and user.account_status == "Active"):
+        admin_count = (db.select(func.count()).select_from(User)
+                       .where(User.role == ROLE_SECURITY_ADMINISTRATOR,
+                              User.account_status == "Active").scalar_subquery())
+        statement = statement.where(admin_count > 1)
+    result = db.session.execute(statement.values(role=new_role),
+                                execution_options={"synchronize_session": False})
+    if result.rowcount != 1:
+        db.session.rollback()
+        return jsonify({"error": "Role change conflicts with current state; at least one active Security Administrator must remain"}), 409
+    db.session.commit()
+    db.session.refresh(user)
+    return jsonify({"message": "User role changed successfully",
+                    "previous_role": previous_role, **user_role_response(user)}), 200
 
 
 ASSET_TYPES = (
@@ -703,6 +854,11 @@ def login():
     if not isinstance(data, dict):
         return jsonify({"error": "JSON object required"}), 400
 
+    if set(data) - {"username", "email", "password"}:
+        return jsonify({"error": "Only username or email, and password are accepted"}), 400
+    if "username" in data and "email" in data:
+        return jsonify({"error": "Supply username or email, not both"}), 400
+
     # 2. Accept either username or email
     identifier = data.get("username")
 
@@ -722,6 +878,9 @@ def login():
             "error": "Username/email and password required"
         }), 400
 
+    if len(identifier.strip()) > 120 or len(password) > MAX_PASSWORD_LENGTH:
+        return jsonify({"error": "Login field too long"}), 400
+
     identifier = identifier.strip().lower()
 
     # 4. Search by username OR email
@@ -737,6 +896,7 @@ def login():
     if (
         user is None
         or user.account_status != "Active"
+        or user.role not in USER_ROLES
         or not check_password_hash(user.password_hash, password)
     ):
         return jsonify({
@@ -744,6 +904,8 @@ def login():
         }), 401
 
     token = create_access_token(identity=str(user.id))
+    user.last_login_at = datetime.now(timezone.utc)
+    db.session.commit()
 
     return jsonify({
         "message": "Login successful",
@@ -779,7 +941,8 @@ def update_user(user_id):
 
     updates = {}
     for field, value in data.items():
-        if not isinstance(value, str) or not value.strip():
+        if (not isinstance(value, str) or not value.strip()
+                or contains_control_characters(value)):
             return jsonify({"error": f"Invalid {field}"}), 400
 
         cleaned_value = value.strip()
@@ -789,7 +952,7 @@ def update_user(user_id):
 
         if field == "email":
             cleaned_value = cleaned_value.casefold()
-            if not EMAIL_PATTERN.fullmatch(cleaned_value):
+            if not valid_user_email(cleaned_value):
                 return jsonify({"error": "Invalid email"}), 400
             existing = db.session.execute(
                 db.select(User).where(
@@ -845,8 +1008,24 @@ def delete_user(user_id):
             "error": "Cannot delete user while assets are assigned; reassign owned assets first"
         }), 409
 
-    db.session.delete(user)
+    history_exists = db.session.execute(
+        db.select(AssetHistory.id).where(AssetHistory.user_id == user.id).limit(1)
+    ).first()
+    if history_exists:
+        return jsonify({"error": "Cannot delete user while asset history references the account"}), 409
+
+    statement = db.delete(User).where(User.id == user.id, User.role == user.role)
+    if user.role == ROLE_SECURITY_ADMINISTRATOR and user.account_status == "Active":
+        admin_count = (db.select(func.count()).select_from(User)
+                       .where(User.role == ROLE_SECURITY_ADMINISTRATOR,
+                              User.account_status == "Active").scalar_subquery())
+        statement = statement.where(admin_count > 1)
     try:
+        result = db.session.execute(statement,
+                                    execution_options={"synchronize_session": False})
+        if result.rowcount != 1:
+            db.session.rollback()
+            return jsonify({"error": "User deletion conflicts with current administrator state"}), 409
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -897,6 +1076,17 @@ def get_user_by_username(username):
 @jwt_required(optional=True)
 def register_user():
 
+    # Optional JWT does not mean an authenticated caller bypasses RBAC. Public
+    # callers can self-register; supplied tokens must belong to active permitted
+    # accounts even when the requested new account is an ordinary employee.
+    caller = None
+    if get_jwt_identity() is not None:
+        caller, error = get_active_jwt_user()
+        if error is not None:
+            return jsonify({"error": error}), 401
+        if caller.role not in (ROLE_SECURITY_ADMINISTRATOR, ROLE_REGULAR_EMPLOYEE):
+            return jsonify({"error": "Forbidden: insufficient permissions"}), 403
+
     data = request.get_json(silent=True)
 
     # 1. Check that the request contains JSON
@@ -912,12 +1102,16 @@ def register_user():
         "department",
         "role"
     ]
+    if set(data) - set(required_fields):
+        return jsonify({"error": "Unsupported registration fields"}), 400
 
     for field in required_fields:
         if not isinstance(data.get(field), str) or not data[field].strip():
             return jsonify({
                 "error": f"Missing or invalid field: {field}"
             }), 400
+        if field != "password" and contains_control_characters(data[field]):
+            return jsonify({"error": f"Invalid {field}"}), 400
 
     # 3. Read user-provided information
     full_name = data["full_name"].strip()
@@ -937,7 +1131,7 @@ def register_user():
         return jsonify({"error": "Field too long"}), 400
 
     # 5. Validate email format
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if not valid_user_email(email):
         return jsonify({"error": "Invalid email format"}), 400
 
     # 6. Validate username format
@@ -949,43 +1143,18 @@ def register_user():
         return jsonify({
             "error": "Password must be at least 8 characters"
         }), 400
+    if len(password) > MAX_PASSWORD_LENGTH:
+        return jsonify({"error": "Password too long"}), 400
 
     # 8. Check allowed roles
-    valid_roles = [
-        "Security Administrator",
-        "Security Analyst",
-        "Regular Employee/User",
-        "Auditor"
-    ]
-
-    if role not in valid_roles:
+    if role not in USER_ROLES:
         return jsonify({"error": "Invalid role"}), 400
 
     # Public registration must not grant privileged roles
-    if role != "Regular Employee/User":
-
-        identity = get_jwt_identity()
-
-        if identity is None:
-            return jsonify({
-                "error": "Administrator authorization required"
-            }), 403
-
-        try:
-            admin_id = int(identity)
-        except (TypeError, ValueError):
-            return jsonify({"error": "Invalid identity"}), 403
-
-        admin = db.session.get(User, admin_id)
-
-        if (
-            admin is None
-            or admin.account_status != "Active"
-            or admin.role != "Security Administrator"
-        ):
-            return jsonify({
-                "error": "Administrator authorization required"
-            }), 403
+    if role != ROLE_REGULAR_EMPLOYEE and (
+        caller is None or caller.role != ROLE_SECURITY_ADMINISTRATOR
+    ):
+        return jsonify({"error": "Administrator authorization required"}), 403
 
     # 9. Check username uniqueness
     existing_username = db.session.execute(
@@ -1036,8 +1205,50 @@ def register_user():
         "user_id": new_user.id,
         "username": new_user.username,
         "email": new_user.email,
-        "role": new_user.role
+        "role": new_user.role,
+        "created_at": serialize_user_timestamp(new_user.created_at),
+        "last_login_at": serialize_user_timestamp(new_user.last_login_at),
     }), 201
+
+
+@app.route("/Fatima-Bazzoun-Zeina/roles", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+def get_roles():
+    return jsonify({
+        "scope": "Users and Identity Management",
+        "roles": [{"name": role, "permissions": list(USER_PERMISSIONS[role])}
+                  for role in USER_ROLES],
+    }), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>/role", methods=["GET"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR, ROLE_REGULAR_EMPLOYEE)
+def get_user_role(user_id):
+    current_user, _error = get_active_jwt_user()
+    if current_user.role == ROLE_REGULAR_EMPLOYEE and current_user.id != user_id:
+        return jsonify({"error": "Forbidden: users may view only their own role"}), 403
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify(user_role_response(user)), 200
+
+
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>/role", methods=["POST"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def assign_user_role(user_id):
+    return change_user_role(user_id, "assign")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>/role", methods=["PUT"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def update_user_role(user_id):
+    return change_user_role(user_id, "update")
+
+
+@app.route("/Fatima-Bazzoun-Zeina/users/<int:user_id>/role", methods=["DELETE"])
+@require_user_roles(ROLE_SECURITY_ADMINISTRATOR)
+def remove_user_role(user_id):
+    return change_user_role(user_id, "remove")
 
 # Start database and server
 if __name__ == "__main__":

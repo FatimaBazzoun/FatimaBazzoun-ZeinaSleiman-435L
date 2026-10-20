@@ -26,19 +26,58 @@ services as complete merely because their files are present.
 
 | Assignment requirement | Status | Current implementation |
 | --- | --- | --- |
-| API 1 — `POST /users/register` | Complete (pre-existing, regression tested) | Validates required fields, email, username, password length, role, and case-insensitive username/email uniqueness. Public registration is limited to `Regular Employee/User`; privileged registration requires an active administrator JWT. Passwords are hashed. |
-| API 2 — `POST /users/login` | Complete (pre-existing, regression tested) | Accepts username or email, verifies the stored password hash, returns a JWT, and rejects inactive or suspended accounts. |
+| API 1 — `POST /users/register` | Complete for standalone Service 1 | Required-field/type/length/email/password validation, case-insensitive uniqueness, hashing, and four-role registration matrix are tested. Supplied Analyst/Auditor JWTs are denied even for employee creation; supplied inactive/suspended identities return 401. Public/employee registration cannot create privileged roles. |
+| API 2 — `POST /users/login` | Complete for standalone Service 1 | Username OR independent email and password; eight-hour JWT, current status/role validation, generic failure, and successful-only last_login_at update. New JWTs bind to the account without exposing its hash; legacy JWTs remain compatible until expiry. |
 | API 3 — `PUT /users/{id}` | Complete | Administrator may update any permitted profile; a regular employee may update only their own profile; analyst and auditor are denied. Only full name, email, and department are accepted. |
-| API 4 — `DELETE /users/{id}` | Complete | Active administrator only. Self-deletion and deletion of the last active administrator are rejected. Assets with an actual `owner_id` reference block deletion until reassigned; no assets or histories are cascaded/deleted. |
+| API 4 — `DELETE /users/{id}` | Complete for existing relationships | Active administrator only; rejects self-deletion, protects the remaining administrator, blocks Asset.owner_id and AssetHistory.user_id references, and rolls back foreign-key failures. No asset/history cascade. Future service references remain dependencies. |
 | API 5 — `GET /users` | Complete | Administrator and auditor only; response contains safe user objects. |
 | API 6 — `GET /users/{username}` | Complete | Administrator and auditor may retrieve any user; regular employee may retrieve only their own username; analyst is denied; unknown usernames return `404`. |
 | Account status restriction for protected operations | Complete | User API authorization and login require `account_status == "Active"`. |
 | Four assignment roles | Complete for the implemented APIs | `Security Administrator`, `Security Analyst`, `Regular Employee/User`, and `Auditor` are recognized and tested. |
-| Administrators assign, update, and remove role assignments; users can view roles and permissions | Partial | Roles are stored and enforced, but dedicated role-management/view-permission endpoints have not been added in this narrowly scoped batch. |
-| User creation / last-login audit fields | Partial | The preserved database may contain these columns, but the current `User` model and APIs do not expose or maintain them. |
+| Administrators assign, update, and remove role assignments; users can view roles and permissions | Complete for standalone Service 1 | Added POST/PUT/DELETE /users/{id}/role, GET /users/{id}/role, GET /roles, all prefixed. Removal restores the ordinary baseline role. Catalog is scoped to implemented Service 1 permissions; auditor read-only and employee own-role boundaries are enforced. Final active administrator is protected by conditional SQL. |
+| User creation / last-login audit fields | Complete | User.created_at and last_login_at map the existing nullable columns. New creation/successful login record actual UTC times; unknown historical dates remain null. Client-supplied dates are rejected. |
 | User-to-asset ownership relationship | Complete for existing User/Asset models | `Asset.owner_id` is restrictive and Asset create/update can assign it explicitly or from an unambiguous owner identifier. |
-| Automated successful, invalid, unauthorized, status, and asset-regression tests | Complete | `tests/test_user_management.py` uses an isolated in-memory database. Latest local run on 2026-10-20: `5 passed in 12.97s`. |
-| Postman Desktop collection and screenshot handoff | Complete, pending manual evidence | `postman/imports/User-Management.postman_collection.json` and its paired blank environment are valid v2.1 JSON and migrate/lint successfully. Requests must still be executed locally by the team before screenshots are captured. |
+| Automated successful, invalid, unauthorized, status, and asset-regression tests | Complete for this batch | Full suite executed: 445 passed in 14.77s, including all 11 existing Asset cases. Tests cover all eleven Service 1 method/path combinations, four roles, nine protected-operation JWT/status matrices (including rejected refresh tokens), validation, database constraints, safe relationships, role lifecycle, concurrent final-administrator retention, ID reuse, and migration backup/rollback. Existing Asset tests remain unchanged. No measured coverage percentage claimed. |
+| Postman Desktop collection and screenshot handoff | Prepared; manual evidence pending | Only postman/imports/User-Management.postman_collection.json is maintained for this Service 1 batch: 27 concise requests cover distinct explicit evidence requirements and necessary setup. Two disposable accounts and an Employee/Analyst/Auditor role cycle avoid repeated setups and authorization matrices. Blank paired environment and docs/user-management-postman-handoff.md describe exact order/evidence. Collection-only simplification: pytest not rerun; previous 445 passing result retained. No live collection run or screenshots claimed. |
+
+### Service 1 completion batch and dependencies
+
+The six original User APIs are retained. Five added role method/path
+combinations use the same /Fatima-Bazzoun-Zeina prefix:
+
+- GET /roles.
+- GET /users/{id}/role.
+- POST /users/{id}/role.
+- PUT /users/{id}/role.
+- DELETE /users/{id}/role.
+
+The single-role design and removal-to-employee semantics are documented in
+docs/user-management-api.md. No unfinished-service permission catalog or API
+is presented as implemented.
+
+Backup-first migration on 2026-10-20 added only ux_user_username_ci and
+ux_user_email_ci. Existing timestamp columns already existed. Backup:
+instance/backups/security-user-identity-20261020T163552193153Z.db.
+Before/after row digests matched for every User, Asset, and AssetHistory row,
+including stored password hashes. Counts remained 10 users, 4 assets, 0 history
+records. SQLite integrity_check returned ok and foreign_key_check was empty.
+No historical dates, credentials, user roles, or asset records were rewritten.
+
+Subsequent approved local Postman setup created one additional disposable
+administrator, without changing existing rows. Backup:
+instance/backups/security-postman-admin-20261020T170845326374Z.db.
+The private ready-to-import environment is
+instance/postman/User-Management.ready.local.postman_environment.json.
+Its credentials and the one-time local helper are ignored, not commit material.
+The portable exported environment remains credential-free. Runtime IDs/JWTs are
+captured from responses; no live collection execution or new pytest run is claimed.
+
+**Pending dependency:** automatic successful/failed login, user creation/
+deletion, role-change, unauthorized-access, and modification logging must be
+integrated with the unfinished Service 5. This is not satisfied by asset
+history. Future incident/log/notification/response-action foreign keys must
+also be coordinated with their owning services. Standalone User APIs passing
+tests does not make those cross-service requirements complete.
 
 ### Authorization matrix for APIs 3–6
 
@@ -105,4 +144,4 @@ The test file explicitly sets `SQLALCHEMY_DATABASE_URI=sqlite://` before
 importing the application. It creates and drops only that process-local test
 database, never `instance/security.db`.
 
-Latest actual local result (2026-10-20): `16 passed in 8.44s`.
+Latest actual local result (2026-10-20): `445 passed in 14.77s`.

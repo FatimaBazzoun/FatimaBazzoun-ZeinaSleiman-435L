@@ -27,9 +27,10 @@ Postman headers may show `Authorization: Bearer <masked>`; that is sufficient.
    applicable.
 8. Add the figure caption and the short report note below the screenshot while
    the purpose remains clear. Use the student's full name in every caption.
-9. Commit only reviewed, genuine implementation, test, collection, and
-   documentation changes. Each team member should commit their own service
-   work from their own Git identity.
+9. Commit only reviewed, genuine implementation, collection, and documentation
+   changes after explicit approval. Pytest files/results stay local: never stage
+   tests/, test_*.py, caches, coverage, or test-generated files. Preserve existing
+   files and Git history. Each member should commit their own service work.
 
 ## Local setup before any capture
 
@@ -83,38 +84,14 @@ suspended account returns `401 Invalid credentials`.
 
 ## Service 1 — Users and Identity Management
 
-Collection: `postman/imports/User-Management.postman_collection.json`
-Environment: `postman/imports/User-Management.local.example.postman_environment.json`
-
-| ID | Folder / request | Method and endpoint | Role, prerequisites, body or variables | Expected status and response | Must be visible / database evidence | Suggested filename, caption, and report note |
-| --- | --- | --- | --- | --- | --- | --- |
-| UM-01 | `00 - Setup and authentication / Register disposable employee` | `POST {{base_url}}/Fatima-Bazzoun-Zeina/users/register` | No token. Run first. The saved body contains generated `employee_username`, `employee_email`, `employee_password`, department, and `Regular Employee/User`. | `201`; `message`, `user_id`, `username`, `email`, `role`. | Body and the generated user ID/role. Then show the new safe columns in `user`; no hash. | `UM-01-register-disposable-user.png` — *Figure UM-01. Fatima Bazzoun Zeina - User registration API creates a disposable Regular Employee account.* Report: Required fields are validated and the password is hashed before storage. |
-| UM-02 | `01 - Registration validation / Duplicate username is rejected` | `POST .../users/register` | No token; run after UM-01. Reuses `{{employee_username}}`. | `409`; `error: Username already exists`. | Full request body, `409`, and error JSON. No DB insert should appear. | `UM-02-duplicate-username.png` — *Figure UM-02. Fatima Bazzoun Zeina - User registration rejects a duplicate username.* Report: Username uniqueness is enforced before creating an account. |
-| UM-03 | `01 - Registration validation / Invalid email is rejected` | `POST .../users/register` | No token; body uses `not-an-email`. | `400`; `error: Invalid email format`. | Invalid email body, `400`, error JSON. | `UM-03-invalid-email-registration.png` — *Figure UM-03. Fatima Bazzoun Zeina - User registration validates email format.* Report: Malformed email input is rejected before database insertion. |
-| UM-04 | `01 - Registration validation / Missing registration field is rejected` | `POST .../users/register` | No token; password is omitted. | `400`; error identifies password as missing/invalid. | Body without password, `400`, response. | `UM-04-missing-registration-field.png` — *Figure UM-04. Fatima Bazzoun Zeina - User registration rejects a missing required field.* Report: The API requires all account fields. |
-| UM-05 | `01 - Registration validation / Public privileged registration is forbidden` | `POST .../users/register` | No token; role is `Security Administrator`. | `403`; `Administrator authorization required`. | Body role, no authorization header, `403`. | `UM-05-public-privilege-escalation-denied.png` — *Figure UM-05. Fatima Bazzoun Zeina - Public registration cannot assign an administrator role.* Report: Self-registration is restricted to Regular Employee/User. |
-| UM-06 | `00 - Setup and authentication / Login administrator` | `POST .../users/login` | Fill active admin local credentials. | `200`; `message`, `access_token`, `role: Security Administrator`. | Request uses username/password variables (mask resolved password), `200`, token field (mask value), role. | `UM-06-admin-login.png` — *Figure UM-06. Fatima Bazzoun Zeina - Security Administrator authentication returns a JWT.* Report: The login API verifies the stored password hash and returns an eight-hour JWT. |
-| UM-07 | `00 - Setup and authentication / Failed login with incorrect password` | `POST .../users/login` | Existing `{{admin_username}}`; deliberately incorrect non-secret password text. | `401`; `error: Invalid credentials`. | Body, `401`, generic error. | `UM-07-failed-login.png` — *Figure UM-07. Fatima Bazzoun Zeina - User login rejects incorrect credentials.* Report: The generic response avoids revealing whether an identifier exists. |
-| UM-08 | `00 - Setup and authentication / Login disposable employee` | `POST .../users/login` | Run after UM-01. Captures `employee_token`. | `200`; JWT and `Regular Employee/User`. | `200`, role, masked JWT. | `UM-08-employee-login.png` — *Figure UM-08. Fatima Bazzoun Zeina - Regular Employee authentication obtains a JWT for permitted self-service operations.* Report: The token identity is used by protected APIs. |
-| UM-09 | `02 - Update User Information / Administrator updates disposable employee` | `PUT .../users/{{employee_user_id}}` | Admin token. Run after UM-01 and admin login. Body updates full name, generated unique email, department. | `200`; `message`, safe `user` object with changed fields. | Admin bearer auth, body, `200`, returned user without hash. Show the corresponding changed database row after it. | `UM-09-admin-update-user.png` — *Figure UM-09. Fatima Bazzoun Zeina - Security Administrator updates permitted user profile fields.* Report: Only full name, email, and department are writable through this endpoint. |
-| UM-10 | `02 - Update User Information / Employee updates own department` | `PUT .../users/{{employee_user_id}}` | Employee token; run after UM-08. Body: `department`. | `200`; safe user object with changed department. | Employee role/token, body, `200`, response. | `UM-10-employee-self-update.png` — *Figure UM-10. Fatima Bazzoun Zeina - Regular Employee updates their own permitted profile field.* Report: Identity in the JWT must match the path user ID. |
-| UM-11 | `02 - Update User Information / Employee cannot update another user` | `PUT .../users/{{other_user_id}}` | Employee token; run after the deletion target is created. Body: `department`. | `403`; own-profile-only error. | Different path ID, employee token, `403`, error. | `UM-11-employee-other-update-denied.png` — *Figure UM-11. Fatima Bazzoun Zeina - Regular Employee is denied an update to another user account.* Report: The authorization check compares JWT user ID with route user ID. |
-| UM-12 | `02 - Update User Information / Duplicate email update is rejected` | `PUT .../users/{{employee_user_id}}` | Admin token. Body sets `email` to `{{other_email}}`. | `409`; `Email already registered`. | Body and `409`; both users remain in database unchanged by the rejected request. | `UM-12-duplicate-email-update.png` — *Figure UM-12. Fatima Bazzoun Zeina - User update rejects a duplicate email address.* Report: Email uniqueness is enforced on updates. |
-| UM-13 | `02 - Update User Information / Invalid email update is rejected` | `PUT .../users/{{employee_user_id}}` | Admin token; body: `invalid-email`. | `400`; `Invalid email`. | Body, `400`, error. | `UM-13-invalid-email-update.png` — *Figure UM-13. Fatima Bazzoun Zeina - User update validates email syntax.* Report: Invalid profile data is not saved. |
-| UM-14 | `02 - Update User Information / Role change through profile API is rejected` | `PUT .../users/{{employee_user_id}}` | Admin token; body contains `role`. | `400`; only profile fields may be updated. | Body with forbidden field, `400`, error. | `UM-14-role-field-rejected.png` — *Figure UM-14. Fatima Bazzoun Zeina - User profile update rejects role changes.* Report: The endpoint prevents role, password, and username escalation. |
-| UM-15 | `03 - Retrieve Users and authorization / Administrator retrieves all users` | `GET .../users` | Admin token. | `200`; `{ "users": [safe user objects] }`. | Bearer auth, `200`, array fields with no `password_hash`. | `UM-15-admin-list-users.png` — *Figure UM-15. Fatima Bazzoun Zeina - Security Administrator retrieves all users.* Report: The response wraps public user representations in the `users` array. |
-| UM-16 | `03 - Retrieve Users and authorization / Auditor retrieves all users` | `GET .../users` | Auditor token, after auditor login. | `200`; users array. | Auditor token/role, `200`, safe fields. | `UM-16-auditor-list-users.png` — *Figure UM-16. Fatima Bazzoun Zeina - Auditor retrieves users with read-only access.* Report: Auditors can read but cannot modify User Management data. |
-| UM-17 | `03 - Retrieve Users and authorization / Analyst cannot retrieve all users` | `GET .../users` | Analyst token. | `403`; insufficient-permissions error. | Analyst token, `403`, error JSON. | `UM-17-analyst-list-users-denied.png` — *Figure UM-17. Fatima Bazzoun Zeina - Security Analyst is denied User Management list access.* Report: Analysts have no User Management permissions. |
-| UM-18 | `03 - Retrieve Users and authorization / Missing JWT is rejected for user list` | `GET .../users` | No auth. | `401`; `Authentication required`. | No authorization header, `401`, response. | `UM-18-user-list-missing-jwt.png` — *Figure UM-18. Fatima Bazzoun Zeina - Protected user retrieval rejects a missing JWT.* Report: Authentication is enforced before role authorization. |
-| UM-19 | `03 - Retrieve Users and authorization / Administrator retrieves existing user by username` | `GET .../users/{{employee_username}}` | Admin token; UM-01 complete. | `200`; `{ "user": safe user object }`. | URL variable resolved to existing user, `200`, public fields/no hash. | `UM-19-get-existing-user.png` — *Figure UM-19. Fatima Bazzoun Zeina - Security Administrator retrieves an existing user by username.* Report: Lookup is case-insensitive and returns a safe serializer output. |
-| UM-20 | `03 - Retrieve Users and authorization / Employee retrieves own user by username` | `GET .../users/{{employee_username}}` | Employee token. | `200`; own safe user object. | Employee token and matching username, `200`. | `UM-20-employee-get-own-user.png` — *Figure UM-20. Fatima Bazzoun Zeina - Regular Employee retrieves their own user profile.* Report: Regular users can read only their own account. |
-| UM-21 | `03 - Retrieve Users and authorization / Employee cannot retrieve administrator account` | `GET .../users/{{admin_username}}` | Employee token. | `403`; own-profile-only error. | Different username and employee token, `403`. | `UM-21-employee-get-other-denied.png` — *Figure UM-21. Fatima Bazzoun Zeina - Regular Employee is denied access to another user profile.* Report: Self-service access is constrained by the token identity. |
-| UM-22 | `03 - Retrieve Users and authorization / Analyst cannot retrieve a user by username` | `GET .../users/{{employee_username}}` | Analyst token. | `403`; insufficient-permissions error. | Analyst token, `403`, error. | `UM-22-analyst-get-user-denied.png` — *Figure UM-22. Fatima Bazzoun Zeina - Security Analyst is denied user detail access.* Report: User Management has no analyst read permission. |
-| UM-23 | `03 - Retrieve Users and authorization / Nonexistent username returns 404` | `GET .../users/{{nonexistent_username}}` | Admin token. | `404`; `User not found`. | Resolved unlikely username, `404`, error. | `UM-23-user-not-found.png` — *Figure UM-23. Fatima Bazzoun Zeina - User lookup handles a nonexistent username.* Report: Missing resources return a clear `404` response. |
-| UM-24 | `04 - Delete User / Employee cannot delete a user` | `DELETE .../users/{{other_user_id}}` | Employee token; target created by setup. | `403`; insufficient-permissions error. | Employee auth, target ID, `403`, error. | `UM-24-employee-delete-denied.png` — *Figure UM-24. Fatima Bazzoun Zeina - Regular Employee is denied user deletion.* Report: Only Security Administrators may delete accounts. |
-| UM-25 | `04 - Delete User / Administrator deletes unreferenced disposable user` | `DELETE .../users/{{other_user_id}}` | Admin token. Target must be disposable and have no `asset.owner_id` reference. | `200`; message and deleted user ID. | Admin auth, `200`, ID. Show `user` row absent afterward; do not target a real team account. | `UM-25-admin-delete-user.png` — *Figure UM-25. Fatima Bazzoun Zeina - Security Administrator deletes an unreferenced disposable user.* Report: Deletion is blocked when owned assets or protected administrator safeguards apply. |
-| UM-26 | `04 - Delete User / Deleting missing user returns 404` | `DELETE .../users/{{nonexistent_user_id}}` | Admin token. | `404`; `User not found`. | `404` and response JSON. | `UM-26-delete-user-not-found.png` — *Figure UM-26. Fatima Bazzoun Zeina - User deletion handles a nonexistent user ID.* Report: Resource lookup occurs after administrator authorization. |
-| UM-27 | `05 - Optional account-status test / Inactive or suspended account login is rejected` | `POST .../users/login` | Only if team safely prepares a disposable inactive/suspended account and fills local variables. | `401`; `Invalid credentials`. | Status-specific account credentials must remain masked, `401`, generic error. | `UM-27-inactive-login-denied.png` — *Figure UM-27. Fatima Bazzoun Zeina - Login rejects an inactive or suspended account.* Report: Login requires account status `Active`. |
+The current Service 1 collection, prerequisite order, request names, and
+screenshot IDs are documented in
+[the dedicated User Management handoff](user-management-postman-handoff.md).
+Use that handoff for the completed Service 1 batch; it supersedes the older
+User request names formerly listed here. Use the prepared private environment
+under instance/postman/ for the locally provisioned administrator. The
+concise 27-request sequence uses two disposable employee accounts
+and cycles the primary employee through Analyst/Auditor/Employee roles.
 
 ## Service 2 — Asset Management
 
@@ -157,11 +134,9 @@ Environment: `postman/imports/Asset-Management.local.example.postman_environment
 
 ## Current gaps that must not be hidden in the report
 
-- The User service stores roles and enforces the documented permissions for its
-  current APIs, but dedicated role-assignment, role-removal, and
-  roles/permissions viewing endpoints do not yet exist.
-- `created_date` and `last_login_date` are listed by the assignment but are not
-  currently maintained through the mapped `User` model/APIs.
+- Service 1 role management and activity dates are implemented. Automatic
+  login/user/role/permission-violation audit logging remains dependent on the
+  unfinished Security Audit Logging Service 5.
 - Asset ownership is implemented through `Asset.owner_id -> User.id`. There is
   no Department, Incident, or Vulnerability table in this repository yet, so
   those relationships cannot be demonstrated honestly at this stage.

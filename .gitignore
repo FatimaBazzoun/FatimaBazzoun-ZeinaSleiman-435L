@@ -14,6 +14,9 @@ test_*.py
 !/tests/test_asset_security.py
 !/tests/test_asset_migration.py
 !/tests/test_assets_sprint2.py
+!/tests/test_security_audit.py
+!/tests/test_security_audit_migration.py
+!/tests/test_audit_sprint2.py
 .coverage
 .coverage.*
 htmlcov/
@@ -37,6 +40,7 @@ screenshots/
 /report/sprint2/**/*.md
 /take_sprint2_screenshots.cmd
 /take_asset_sprint2_screenshots.cmd
+/take_audit_sprint2_screenshots.cmd
 /services/*/target/
 /postman/imports/Sprint-II-Users.postman_collection.json
 !/tests/test_users_sprint2.py

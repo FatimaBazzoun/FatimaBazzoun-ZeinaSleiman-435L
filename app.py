@@ -2051,7 +2051,9 @@ def create_log():
 @app.route("/Fatima-Bazzoun-Zeina/logs", methods=["GET"])
 @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_logs():
-    entries = db.session.execute(db.select(AuditLog).order_by(AuditLog.timestamp, AuditLog.id)).scalars()
+    statement = db.select(AuditLog.id, AuditLog.user_id, AuditLog.action, AuditLog.description,
+                          AuditLog.timestamp, AuditLog.severity, AuditLog.related_service)
+    entries = db.session.execute(statement.order_by(AuditLog.timestamp, AuditLog.id))
     return jsonify([serialize_audit_log(entry) for entry in entries]), 200
 
 

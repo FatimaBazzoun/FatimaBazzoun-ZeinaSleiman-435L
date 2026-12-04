@@ -1,0 +1,29 @@
+services:
+  audit:
+    image: eece435l-audit:sprint2
+    build:
+      context: ../..
+      dockerfile: services/audit/Dockerfile
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY before launching the service}
+      SQLALCHEMY_DATABASE_URI: sqlite:////data/audit.db
+      AUDIT_HOST: 0.0.0.0
+      AUDIT_PORT: "8000"
+    ports:
+      - "127.0.0.1:5105:8000"
+    volumes:
+      - audit-data:/data
+    networks:
+      - service-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  audit-data:
+
+networks:
+  service-network:

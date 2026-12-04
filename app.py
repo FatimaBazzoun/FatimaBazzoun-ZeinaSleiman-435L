@@ -1907,6 +1907,11 @@ def find_threat(threat_id):
     return db.session.get(Threat, threat_id) if valid_record_id(threat_id) else None
 
 
+def threat_summary_query():
+    return db.select(Threat.id, Threat.threat_type, Threat.threat_value, Threat.description,
+                     Threat.severity, Threat.source, Threat.date_added).order_by(Threat.id)
+
+
 @app.route("/Fatima-Bazzoun-Zeina/threats", methods=["POST"])
 @require_threat_roles(ROLE_SECURITY_ADMINISTRATOR)
 def create_threat():
@@ -1929,7 +1934,7 @@ def create_threat():
 @app.route("/Fatima-Bazzoun-Zeina/threats", methods=["GET"])
 @require_threat_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
 def get_threats():
-    threats = db.session.execute(db.select(Threat).order_by(Threat.id)).scalars().all()
+    threats = db.session.execute(threat_summary_query())
     return jsonify([serialize_threat(threat) for threat in threats]), 200
 
 
@@ -1940,7 +1945,7 @@ def search_threats():
     allowed = {"threat_type", "threat_value", "severity", "source"}
     if set(request.args) - allowed:
         return jsonify({"error": "Unsupported threat search filters"}), 400
-    statement = db.select(Threat).order_by(Threat.id)
+    statement = threat_summary_query()
     for field in request.args:
         if len(request.args.getlist(field)) != 1:
             return jsonify({"error": f"Repeated search filter: {field}"}), 400
@@ -1955,7 +1960,7 @@ def search_threats():
             statement = statement.where(getattr(Threat, field) == value)
         else:
             statement = statement.where(getattr(Threat, field).icontains(value, autoescape=True))
-    return jsonify([serialize_threat(threat) for threat in db.session.execute(statement).scalars()]), 200
+    return jsonify([serialize_threat(threat) for threat in db.session.execute(statement)]), 200
 
 
 @app.route("/Fatima-Bazzoun-Zeina/threats/<int:threat_id>", methods=["GET"])

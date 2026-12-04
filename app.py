@@ -2363,6 +2363,12 @@ def serialize_notification(row):
             "created_at": serialize_user_timestamp(row.created_at), "read_at": serialize_user_timestamp(row.read_at)}
 
 
+def notification_summary_query():
+    return db.select(Notification.id, Notification.user_id, Notification.title, Notification.message,
+                     Notification.notification_type, Notification.severity, Notification.status,
+                     Notification.created_at, Notification.read_at).order_by(Notification.created_at, Notification.id)
+
+
 def notification_access(notification_id):
     row = db.session.get(Notification, notification_id) if valid_record_id(notification_id) else None
     if row is None:
@@ -2408,7 +2414,7 @@ def get_user_notifications(user_id):
         return jsonify({"error": "Forbidden: only your own notifications are accessible"}), 403
     if not valid_record_id(user_id) or db.session.get(User, user_id) is None:
         return jsonify({"error": "Recipient user not found"}), 404
-    rows = db.session.execute(db.select(Notification).where(Notification.user_id == user_id).order_by(Notification.created_at, Notification.id)).scalars()
+    rows = db.session.execute(notification_summary_query().where(Notification.user_id == user_id))
     return jsonify([serialize_notification(row) for row in rows]), 200
 
 
@@ -2418,7 +2424,7 @@ def search_notifications():
     if set(request.args) - {"user_id", "notification_type", "severity", "status"}:
         return jsonify({"error": "Unsupported notification search filters"}), 400
     actor = db.session.get(User, int(get_jwt_identity()))
-    statement = db.select(Notification).order_by(Notification.created_at, Notification.id)
+    statement = notification_summary_query()
     if actor.role == ROLE_SECURITY_ANALYST:
         statement = statement.where(Notification.user_id == actor.id)
     for field in request.args:
@@ -2437,7 +2443,7 @@ def search_notifications():
         if error:
             return jsonify({"error": error}), 400
         statement = statement.where(getattr(Notification, field) == value)
-    return jsonify([serialize_notification(row) for row in db.session.execute(statement).scalars()]), 200
+    return jsonify([serialize_notification(row) for row in db.session.execute(statement)]), 200
 
 
 @app.route("/Fatima-Bazzoun-Zeina/notifications/<int:notification_id>", methods=["GET"])

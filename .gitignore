@@ -20,6 +20,9 @@ test_*.py
 !/tests/test_threat_intelligence.py
 !/tests/test_threat_migration.py
 !/tests/test_threats_sprint2.py
+!/tests/test_notification_management.py
+!/tests/test_notification_migration.py
+!/tests/test_notifications_sprint2.py
 .coverage
 .coverage.*
 htmlcov/
@@ -45,6 +48,7 @@ screenshots/
 /take_asset_sprint2_screenshots.cmd
 /take_audit_sprint2_screenshots.cmd
 /take_threat_sprint2_screenshots.cmd
+/take_notification_sprint2_screenshots.cmd
 /services/*/target/
 /postman/imports/Sprint-II-Users.postman_collection.json
 !/tests/test_users_sprint2.py

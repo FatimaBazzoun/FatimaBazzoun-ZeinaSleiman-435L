@@ -57,6 +57,8 @@ def api():
     )}
 
     with app.app_context():
+        assert db.engine.url.get_backend_name() == "sqlite"
+        assert db.engine.url.database in (None, "", ":memory:")
         db.drop_all()
         db.create_all()
         users = {

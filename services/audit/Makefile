@@ -1,0 +1,19 @@
+PYTHON ?= python
+PYB = "$(PYTHON)" -c "from pybuilder.cli import main; main()"
+
+.PHONY: install build test clean package
+
+install:
+	"$(PYTHON)" -m pip install -r requirements-dev.txt
+
+build:
+	$(PYB) build_audit
+
+test:
+	$(PYB) test_audit
+
+clean:
+	$(PYB) clean
+
+package:
+	$(PYB) package_audit

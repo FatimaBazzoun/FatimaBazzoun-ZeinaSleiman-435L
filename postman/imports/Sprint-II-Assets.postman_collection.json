@@ -1,0 +1,430 @@
+{
+  "info": {
+    "name": "EECE 435L Sprint II - Asset Management",
+    "description": "Run python -m services.assets.demo, then send the requests in collection order. All requests use disposable localhost fixtures.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "assets_base",
+      "value": "http://127.0.0.1:5301",
+      "type": "string"
+    },
+    {
+      "key": "assets_internal",
+      "value": "http://127.0.0.1:5302",
+      "type": "string"
+    },
+    {
+      "key": "assets_audit",
+      "value": "http://127.0.0.1:5303",
+      "type": "string"
+    },
+    {
+      "key": "asset_admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "asset_employee_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "asset_inventory",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "updated_asset_name",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup login as admin",
+      "request": {
+        "method": "POST",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"asset_demo_admin\",\n  \"password\": \"sprint2-assets-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"asset_admin_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup login as employee",
+      "request": {
+        "method": "POST",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"asset_demo_employee\",\n  \"password\": \"sprint2-assets-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"asset_employee_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "400 Missing required asset fields",
+      "request": {
+        "method": "POST",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Missing required fields: asset_type, criticality, department, ip_address, name, owner\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "401 Missing authentication",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Authentication required\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "403 Employee cannot list assets",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_employee_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Forbidden: insufficient permissions\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "404 Asset does not exist",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets/99999",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Asset not found\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "500 Unexpected internal error",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_internal}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 500\", () => pm.response.to.have.status(500));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Internal server error\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "503 Audit storage unavailable",
+      "request": {
+        "method": "POST",
+        "url": "{{assets_audit}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Audit Demo Server\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"198.51.100.47\",\n  \"department\": \"Security Lab\",\n  \"owner\": \"Asset Demo admin\",\n  \"criticality\": \"High\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 503\", () => pm.response.to.have.status(503));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Security audit logging unavailable; operation was not completed\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cache MISS on first inventory request",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Cache reports MISS\", () => pm.expect(pm.response.headers.get(\"X-Asset-Cache\")).to.eql(\"MISS\"));",
+              "pm.collectionVariables.set(\"asset_inventory\", pm.response.text());"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cache HIT on repeat inventory request",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Cache reports HIT\", () => pm.expect(pm.response.headers.get(\"X-Asset-Cache\")).to.eql(\"HIT\"));",
+              "pm.test(\"Inventory body matches the first request\", () => pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get(\"asset_inventory\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update the demo asset",
+      "request": {
+        "method": "PUT",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets/1",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"{{updated_asset_name}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"updated_asset_name\", \"Inventory Demo Server \" + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Asset name was updated\", () => pm.expect(pm.response.json().asset.name).to.eql(pm.collectionVariables.get(\"updated_asset_name\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cache MISS with fresh inventory after update",
+      "request": {
+        "method": "GET",
+        "url": "{{assets_base}}/Fatima-Bazzoun-Zeina/assets",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{asset_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Cache reports MISS\", () => pm.expect(pm.response.headers.get(\"X-Asset-Cache\")).to.eql(\"MISS\"));",
+              "pm.test(\"Updated asset is in the result\", () => pm.expect(pm.response.json().some(asset => asset.name === pm.collectionVariables.get(\"updated_asset_name\"))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

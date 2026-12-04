@@ -1,0 +1,27 @@
+$kind: http-request
+name: 500 Unexpected internal error
+order: 7000
+url: '{{internal_error}}/Fatima-Bazzoun-Zeina/users/register'
+method: POST
+headers:
+- key: Accept
+  value: application/json
+- key: Content-Type
+  value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "full_name": "Demo Registrant",
+      "username": "demo_registrant",
+      "email": "new@example.test",
+      "password": "sprint2-demo-only",
+      "department": "Test",
+      "role": "Regular Employee/User"
+    }
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 500", () => pm.response.to.have.status(500));
+    pm.test("Safe JSON error", () => pm.expect(pm.response.json().error).to.eql("Internal server error"));

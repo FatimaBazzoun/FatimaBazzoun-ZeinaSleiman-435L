@@ -1,0 +1,23 @@
+services:
+  threats:
+    image: eece435l-threats:sprint2
+    build:
+      context: ../..
+      dockerfile: services/threats/Dockerfile
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY before launching the service}
+      SQLALCHEMY_DATABASE_URI: sqlite:////data/threats.db
+      THREATS_HOST: 0.0.0.0
+      THREATS_PORT: "8000"
+    ports:
+      - "127.0.0.1:5104:8000"
+    volumes:
+      - threats-data:/data
+    networks:
+      - service-network
+
+volumes:
+  threats-data:
+
+networks:
+  service-network:

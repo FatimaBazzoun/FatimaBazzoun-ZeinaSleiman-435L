@@ -1,0 +1,8 @@
+**
+!app.py
+!security_reports.py
+!services/
+!services/notifications/
+!services/notifications/Dockerfile
+!services/notifications/requirements.txt
+!services/notifications/serve.py

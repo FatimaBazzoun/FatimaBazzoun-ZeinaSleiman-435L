@@ -1,0 +1,16 @@
+$kind: http-request
+name: 404 User does not exist
+order: 6000
+url: '{{normal}}/Fatima-Bazzoun-Zeina/users/does_not_exist'
+method: GET
+headers:
+- key: Accept
+  value: application/json
+- key: Authorization
+  value: Bearer {{admin_token}}
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 404", () => pm.response.to.have.status(404));
+    pm.test("Safe JSON error", () => pm.expect(pm.response.json().error).to.eql("User not found"));

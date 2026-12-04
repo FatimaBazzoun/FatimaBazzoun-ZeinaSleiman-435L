@@ -1,5 +1,5 @@
 
-from flask import Flask, request, jsonify, g
+from flask import Flask, current_app, request, jsonify, g
 from flask_sqlalchemy import SQLAlchemy
 from functools import wraps
 from flask_jwt_extended import (
@@ -967,6 +967,13 @@ def changed_asset_fields(before, after):
         if before[field] != after[field]
     }
 
+
+def invalidate_asset_list():
+    cache = current_app.extensions.get("asset_list_cache")
+    if cache is not None:
+        cache.invalidate()
+
+
 # API 1: Create an asset
 @app.route("/assets", methods=["POST"])
 @app.route("/Fatima-Bazzoun-Zeina/assets", methods=["POST"])
@@ -989,6 +996,7 @@ def create_asset():
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
 
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset created successfully",
         "asset_id": asset.id,
@@ -1001,10 +1009,22 @@ def create_asset():
 @app.route("/Fatima-Bazzoun-Zeina/assets", methods=["GET"])
 @require_asset_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_assets():
+    cache = current_app.extensions.get("asset_list_cache")
+    if cache is None:
+        return asset_list_response(), 200
+
+    body, status = cache.get(lambda: asset_list_response().get_data())
+    return current_app.response_class(body, mimetype="application/json", headers={
+        "X-Asset-Cache": status,
+        "Cache-Control": "no-store",
+    })
+
+
+def asset_list_response():
     assets = db.session.execute(
         db.select(Asset).order_by(Asset.id.asc())
     ).scalars().all()
-    return jsonify([serialize_asset(asset) for asset in assets]), 200
+    return jsonify([serialize_asset(asset) for asset in assets])
 
 
 # API 3: Retrieve a specific asset by ID
@@ -1053,6 +1073,7 @@ def update_asset(asset_id):
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset updated successfully",
         "asset_id": asset.id,
@@ -1085,6 +1106,7 @@ def delete_asset(asset_id):
             "error": "Cannot delete asset because related records still exist"
         }), 409
 
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset deleted successfully",
         "asset_id": asset_id,
@@ -1369,9 +1391,12 @@ def delete_user(user_id):
 @app.route("/Fatima-Bazzoun-Zeina/users", methods=["GET"])
 @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_users():
-    users = db.session.execute(
-        db.select(User).order_by(User.id.asc())
-    ).scalars().all()
+    # Select the public fields directly so the list never loads password hashes
+    # or creates one ORM object for each user.
+    users = db.session.execute(db.select(
+        User.id, User.full_name, User.username, User.email, User.department,
+        User.role, User.account_status, User.created_at, User.last_login_at,
+    ).order_by(User.id.asc()))
     return jsonify({"users": [serialize_user(user) for user in users]}), 200
 
 
@@ -1882,6 +1907,11 @@ def find_threat(threat_id):
     return db.session.get(Threat, threat_id) if valid_record_id(threat_id) else None
 
 
+def threat_summary_query():
+    return db.select(Threat.id, Threat.threat_type, Threat.threat_value, Threat.description,
+                     Threat.severity, Threat.source, Threat.date_added).order_by(Threat.id)
+
+
 @app.route("/Fatima-Bazzoun-Zeina/threats", methods=["POST"])
 @require_threat_roles(ROLE_SECURITY_ADMINISTRATOR)
 def create_threat():
@@ -1904,7 +1934,7 @@ def create_threat():
 @app.route("/Fatima-Bazzoun-Zeina/threats", methods=["GET"])
 @require_threat_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
 def get_threats():
-    threats = db.session.execute(db.select(Threat).order_by(Threat.id)).scalars().all()
+    threats = db.session.execute(threat_summary_query())
     return jsonify([serialize_threat(threat) for threat in threats]), 200
 
 
@@ -1915,7 +1945,7 @@ def search_threats():
     allowed = {"threat_type", "threat_value", "severity", "source"}
     if set(request.args) - allowed:
         return jsonify({"error": "Unsupported threat search filters"}), 400
-    statement = db.select(Threat).order_by(Threat.id)
+    statement = threat_summary_query()
     for field in request.args:
         if len(request.args.getlist(field)) != 1:
             return jsonify({"error": f"Repeated search filter: {field}"}), 400
@@ -1930,7 +1960,7 @@ def search_threats():
             statement = statement.where(getattr(Threat, field) == value)
         else:
             statement = statement.where(getattr(Threat, field).icontains(value, autoescape=True))
-    return jsonify([serialize_threat(threat) for threat in db.session.execute(statement).scalars()]), 200
+    return jsonify([serialize_threat(threat) for threat in db.session.execute(statement)]), 200
 
 
 @app.route("/Fatima-Bazzoun-Zeina/threats/<int:threat_id>", methods=["GET"])
@@ -2026,7 +2056,9 @@ def create_log():
 @app.route("/Fatima-Bazzoun-Zeina/logs", methods=["GET"])
 @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_logs():
-    entries = db.session.execute(db.select(AuditLog).order_by(AuditLog.timestamp, AuditLog.id)).scalars()
+    statement = db.select(AuditLog.id, AuditLog.user_id, AuditLog.action, AuditLog.description,
+                          AuditLog.timestamp, AuditLog.severity, AuditLog.related_service)
+    entries = db.session.execute(statement.order_by(AuditLog.timestamp, AuditLog.id))
     return jsonify([serialize_audit_log(entry) for entry in entries]), 200
 
 
@@ -2331,6 +2363,12 @@ def serialize_notification(row):
             "created_at": serialize_user_timestamp(row.created_at), "read_at": serialize_user_timestamp(row.read_at)}
 
 
+def notification_summary_query():
+    return db.select(Notification.id, Notification.user_id, Notification.title, Notification.message,
+                     Notification.notification_type, Notification.severity, Notification.status,
+                     Notification.created_at, Notification.read_at).order_by(Notification.created_at, Notification.id)
+
+
 def notification_access(notification_id):
     row = db.session.get(Notification, notification_id) if valid_record_id(notification_id) else None
     if row is None:
@@ -2376,7 +2414,7 @@ def get_user_notifications(user_id):
         return jsonify({"error": "Forbidden: only your own notifications are accessible"}), 403
     if not valid_record_id(user_id) or db.session.get(User, user_id) is None:
         return jsonify({"error": "Recipient user not found"}), 404
-    rows = db.session.execute(db.select(Notification).where(Notification.user_id == user_id).order_by(Notification.created_at, Notification.id)).scalars()
+    rows = db.session.execute(notification_summary_query().where(Notification.user_id == user_id))
     return jsonify([serialize_notification(row) for row in rows]), 200
 
 
@@ -2386,7 +2424,7 @@ def search_notifications():
     if set(request.args) - {"user_id", "notification_type", "severity", "status"}:
         return jsonify({"error": "Unsupported notification search filters"}), 400
     actor = db.session.get(User, int(get_jwt_identity()))
-    statement = db.select(Notification).order_by(Notification.created_at, Notification.id)
+    statement = notification_summary_query()
     if actor.role == ROLE_SECURITY_ANALYST:
         statement = statement.where(Notification.user_id == actor.id)
     for field in request.args:
@@ -2405,7 +2443,7 @@ def search_notifications():
         if error:
             return jsonify({"error": error}), 400
         statement = statement.where(getattr(Notification, field) == value)
-    return jsonify([serialize_notification(row) for row in db.session.execute(statement).scalars()]), 200
+    return jsonify([serialize_notification(row) for row in db.session.execute(statement)]), 200
 
 
 @app.route("/Fatima-Bazzoun-Zeina/notifications/<int:notification_id>", methods=["GET"])

@@ -1,0 +1,352 @@
+{
+  "info": {
+    "name": "EECE 435L Sprint II - Security Audit Logging",
+    "description": "Start python -m services.audit.demo and send the requests in order. All fixtures are disposable and local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "audit_healthy",
+      "value": "http://127.0.0.1:5501",
+      "type": "string"
+    },
+    {
+      "key": "audit_internal",
+      "value": "http://127.0.0.1:5502",
+      "type": "string"
+    },
+    {
+      "key": "audit_blocked",
+      "value": "http://127.0.0.1:5503",
+      "type": "string"
+    },
+    {
+      "key": "audit_admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "audit_employee_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup login as admin",
+      "request": {
+        "method": "POST",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"audit_demo_admin\",\n  \"password\": \"sprint2-audit-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"audit_admin_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup login as employee",
+      "request": {
+        "method": "POST",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"audit_demo_employee\",\n  \"password\": \"sprint2-audit-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"audit_employee_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "400 Missing required log fields",
+      "request": {
+        "method": "POST",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/logs",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{audit_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Exactly user_id, action, description, severity and related_service are required\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "401 Missing authentication",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/logs",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Authentication required\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "403 Employee cannot list audit logs",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/logs",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{audit_employee_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Forbidden: insufficient permissions\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "404 Audit log does not exist",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_healthy}}/Fatima-Bazzoun-Zeina/logs/99999",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{audit_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Security log not found\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "500 Unexpected audit query error",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_internal}}/Fatima-Bazzoun-Zeina/logs",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{audit_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 500\", () => pm.response.to.have.status(500));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Internal server error\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "503 Required audit write unavailable",
+      "request": {
+        "method": "POST",
+        "url": "{{audit_blocked}}/Fatima-Bazzoun-Zeina/logs",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{audit_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 1,\n  \"action\": \"DEMO_AUDIT_EVENT\",\n  \"description\": \"Disposable request for the Audit demo\",\n  \"severity\": \"Information\",\n  \"related_service\": \"Security Audit Logging\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 503\", () => pm.response.to.have.status(503));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Security audit logging unavailable; operation was not completed\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Liveness survives the storage outage",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_blocked}}/health",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Operational probe result\", () => pm.expect(pm.response.json()).to.deep.eql({\"status\": \"alive\"}));",
+              "pm.test(\"Probe responses cannot be cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"no-store\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Readiness with writable audit storage",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_healthy}}/ready",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Operational probe result\", () => pm.expect(pm.response.json()).to.deep.eql({\"status\": \"ready\", \"checks\": {\"audit_storage\": \"available\"}}));",
+              "pm.test(\"Probe responses cannot be cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"no-store\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Readiness with audit writes unavailable",
+      "request": {
+        "method": "GET",
+        "url": "{{audit_blocked}}/ready",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 503\", () => pm.response.to.have.status(503));",
+              "pm.test(\"Operational probe result\", () => pm.expect(pm.response.json()).to.deep.eql({\"status\": \"not_ready\", \"checks\": {\"audit_storage\": \"unavailable\"}}));",
+              "pm.test(\"Probe responses cannot be cached\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"no-store\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

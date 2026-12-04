@@ -1,0 +1,23 @@
+$kind: http-request
+name: Setup login as administrator
+order: 1000
+url: '{{normal}}/Fatima-Bazzoun-Zeina/users/login'
+method: POST
+headers:
+- key: Accept
+  value: application/json
+- key: Content-Type
+  value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "username": "demo_admin",
+      "password": "sprint2-demo-only"
+    }
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 200", () => pm.response.to.have.status(200));
+    if (pm.response.code === 200) pm.collectionVariables.set("admin_token", pm.response.json().access_token);

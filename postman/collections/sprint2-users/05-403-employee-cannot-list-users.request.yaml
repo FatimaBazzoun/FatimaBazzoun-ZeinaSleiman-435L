@@ -1,0 +1,16 @@
+$kind: http-request
+name: 403 Employee cannot list users
+order: 5000
+url: '{{normal}}/Fatima-Bazzoun-Zeina/users'
+method: GET
+headers:
+- key: Accept
+  value: application/json
+- key: Authorization
+  value: Bearer {{employee_token}}
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 403", () => pm.response.to.have.status(403));
+    pm.test("Safe JSON error", () => pm.expect(pm.response.json().error).to.eql("Forbidden: insufficient permissions"));

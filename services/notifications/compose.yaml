@@ -1,0 +1,23 @@
+services:
+  notifications:
+    image: eece435l-notifications:sprint2
+    build:
+      context: ../..
+      dockerfile: services/notifications/Dockerfile
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY before launching the service}
+      SQLALCHEMY_DATABASE_URI: sqlite:////data/notifications.db
+      NOTIFICATIONS_HOST: 0.0.0.0
+      NOTIFICATIONS_PORT: "8000"
+    ports:
+      - "127.0.0.1:5108:8000"
+    volumes:
+      - notifications-data:/data
+    networks:
+      - service-network
+
+volumes:
+  notifications-data:
+
+networks:
+  service-network:

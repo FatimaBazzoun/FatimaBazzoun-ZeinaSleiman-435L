@@ -1,0 +1,8 @@
+**
+!app.py
+!security_reports.py
+!services/
+!services/threats/
+!services/threats/Dockerfile
+!services/threats/requirements.txt
+!services/threats/serve.py

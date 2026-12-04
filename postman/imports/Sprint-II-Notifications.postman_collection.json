@@ -1,0 +1,283 @@
+{
+  "info": {
+    "name": "EECE 435L Sprint II - Notification and Alert Management",
+    "description": "Start python -m services.notifications.demo and send the requests in order. All fixtures are disposable and local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "notification_healthy",
+      "value": "http://127.0.0.1:5801",
+      "type": "string"
+    },
+    {
+      "key": "notification_internal",
+      "value": "http://127.0.0.1:5802",
+      "type": "string"
+    },
+    {
+      "key": "notification_blocked",
+      "value": "http://127.0.0.1:5803",
+      "type": "string"
+    },
+    {
+      "key": "notification_admin_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_employee_token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup login as admin",
+      "request": {
+        "method": "POST",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"notification_demo_admin\",\n  \"password\": \"sprint2-notification-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"notification_admin_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Setup login as employee",
+      "request": {
+        "method": "POST",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/users/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"notification_demo_employee\",\n  \"password\": \"sprint2-notification-demo-only\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"notification_employee_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "400 Missing required notification fields",
+      "request": {
+        "method": "POST",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/notifications",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{notification_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Exactly user_id, title, message, notification_type and severity are required\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "401 Missing authentication",
+      "request": {
+        "method": "GET",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/notifications/search",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Authentication required\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "403 Employee cannot search notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/notifications/search",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{notification_employee_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Forbidden: insufficient permissions\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "404 Notification does not exist",
+      "request": {
+        "method": "GET",
+        "url": "{{notification_healthy}}/Fatima-Bazzoun-Zeina/notifications/99999",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{notification_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Notification not found\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "500 Unexpected notification query error",
+      "request": {
+        "method": "GET",
+        "url": "{{notification_internal}}/Fatima-Bazzoun-Zeina/notifications/search",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{notification_admin_token}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 500\", () => pm.response.to.have.status(500));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Internal server error\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "503 Notification storage unavailable",
+      "request": {
+        "method": "POST",
+        "url": "{{notification_blocked}}/Fatima-Bazzoun-Zeina/notifications",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{notification_admin_token}}"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": 2,\n  \"title\": \"Local verification notice\",\n  \"message\": \"Disposable in-app notification\",\n  \"notification_type\": \"System Notification\",\n  \"severity\": \"Low\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns HTTP 503\", () => pm.response.to.have.status(503));",
+              "pm.test(\"Meaningful JSON error\", () => pm.expect(pm.response.json().error).to.eql(\"Notification storage unavailable; operation was not completed\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

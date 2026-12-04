@@ -1,0 +1,17 @@
+$kind: collection
+name: Sprint II Users Errors and Login Limits
+description: Local Users service checks. Start python -m services.users.demo first.
+  All data and credentials here belong to disposable loopback demo servers.
+variables:
+- key: normal
+  value: http://127.0.0.1:5201
+- key: internal_error
+  value: http://127.0.0.1:5202
+- key: audit_unavailable
+  value: http://127.0.0.1:5203
+- key: rate_limit
+  value: http://127.0.0.1:5204
+- key: admin_token
+  value: ''
+- key: employee_token
+  value: ''

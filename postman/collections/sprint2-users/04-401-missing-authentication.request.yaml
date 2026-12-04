@@ -1,0 +1,14 @@
+$kind: http-request
+name: 401 Missing authentication
+order: 4000
+url: '{{normal}}/Fatima-Bazzoun-Zeina/users'
+method: GET
+headers:
+- key: Accept
+  value: application/json
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 401", () => pm.response.to.have.status(401));
+    pm.test("Safe JSON error", () => pm.expect(pm.response.json().error).to.eql("Authentication required"));

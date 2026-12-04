@@ -1369,9 +1369,12 @@ def delete_user(user_id):
 @app.route("/Fatima-Bazzoun-Zeina/users", methods=["GET"])
 @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_users():
-    users = db.session.execute(
-        db.select(User).order_by(User.id.asc())
-    ).scalars().all()
+    # Select the public fields directly so the list never loads password hashes
+    # or creates one ORM object for each user.
+    users = db.session.execute(db.select(
+        User.id, User.full_name, User.username, User.email, User.department,
+        User.role, User.account_status, User.created_at, User.last_login_at,
+    ).order_by(User.id.asc()))
     return jsonify({"users": [serialize_user(user) for user in users]}), 200
 
 

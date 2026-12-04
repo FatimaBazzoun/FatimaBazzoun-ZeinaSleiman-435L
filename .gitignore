@@ -7,8 +7,10 @@ __pycache__/
 !.env.example
 venv/
 .pytest_cache/
-tests/
+/tests/*
 test_*.py
+!/tests/test_user_identity_security.py
+!/tests/test_user_identity_migration.py
 .coverage
 .coverage.*
 htmlcov/
@@ -28,6 +30,12 @@ instance/
 .vscode/
 .idea/
 screenshots/
+# Sprint II service mini-reports are local drafts for the Word report.
+/report/sprint2/**/*.md
+/take_sprint2_screenshots.cmd
+/services/*/target/
+/postman/imports/Sprint-II-Users.postman_collection.json
+!/tests/test_users_sprint2.py
 # Only sanitized example environments belong in Git.
 *.postman_environment.json
 !*.example.postman_environment.json

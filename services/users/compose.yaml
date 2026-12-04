@@ -1,0 +1,25 @@
+services:
+  users:
+    image: eece435l-users:sprint2
+    build:
+      context: ../..
+      dockerfile: services/users/Dockerfile
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY before launching the service}
+      SQLALCHEMY_DATABASE_URI: sqlite:////data/security.db
+      USERS_HOST: 0.0.0.0
+      USERS_PORT: "8000"
+      USERS_LOGIN_LIMIT: ${USERS_LOGIN_LIMIT:-10}
+      USERS_LOGIN_WINDOW_SECONDS: ${USERS_LOGIN_WINDOW_SECONDS:-60}
+    ports:
+      - "127.0.0.1:5101:8000"
+    volumes:
+      - users-data:/data
+    networks:
+      - service-network
+
+volumes:
+  users-data:
+
+networks:
+  service-network:

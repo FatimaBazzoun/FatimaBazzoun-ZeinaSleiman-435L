@@ -1,0 +1,27 @@
+$kind: http-request
+name: 503 Audit storage unavailable
+order: 8000
+url: '{{audit_unavailable}}/Fatima-Bazzoun-Zeina/users/register'
+method: POST
+headers:
+- key: Accept
+  value: application/json
+- key: Content-Type
+  value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "full_name": "Demo Registrant",
+      "username": "demo_registrant",
+      "email": "new@example.test",
+      "password": "sprint2-demo-only",
+      "department": "Test",
+      "role": "Regular Employee/User"
+    }
+scripts:
+- type: afterResponse
+  language: text/javascript
+  code: |-
+    pm.test("Returns HTTP 503", () => pm.response.to.have.status(503));
+    pm.test("Safe JSON error", () => pm.expect(pm.response.json().error).to.eql("Security audit logging unavailable; operation was not completed"));

@@ -1,0 +1,9 @@
+**
+!app.py
+!security_reports.py
+!services/
+!services/assets/
+!services/assets/Dockerfile
+!services/assets/requirements.txt
+!services/assets/cache.py
+!services/assets/serve.py

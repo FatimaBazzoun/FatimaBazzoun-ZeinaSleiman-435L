@@ -11,6 +11,9 @@ venv/
 test_*.py
 !/tests/test_user_identity_security.py
 !/tests/test_user_identity_migration.py
+!/tests/test_asset_security.py
+!/tests/test_asset_migration.py
+!/tests/test_assets_sprint2.py
 .coverage
 .coverage.*
 htmlcov/
@@ -33,6 +36,7 @@ screenshots/
 # Sprint II service mini-reports are local drafts for the Word report.
 /report/sprint2/**/*.md
 /take_sprint2_screenshots.cmd
+/take_asset_sprint2_screenshots.cmd
 /services/*/target/
 /postman/imports/Sprint-II-Users.postman_collection.json
 !/tests/test_users_sprint2.py

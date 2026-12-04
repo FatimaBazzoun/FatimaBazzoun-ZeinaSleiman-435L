@@ -1,5 +1,5 @@
 
-from flask import Flask, request, jsonify, g
+from flask import Flask, current_app, request, jsonify, g
 from flask_sqlalchemy import SQLAlchemy
 from functools import wraps
 from flask_jwt_extended import (
@@ -967,6 +967,13 @@ def changed_asset_fields(before, after):
         if before[field] != after[field]
     }
 
+
+def invalidate_asset_list():
+    cache = current_app.extensions.get("asset_list_cache")
+    if cache is not None:
+        cache.invalidate()
+
+
 # API 1: Create an asset
 @app.route("/assets", methods=["POST"])
 @app.route("/Fatima-Bazzoun-Zeina/assets", methods=["POST"])
@@ -989,6 +996,7 @@ def create_asset():
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
 
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset created successfully",
         "asset_id": asset.id,
@@ -1001,10 +1009,22 @@ def create_asset():
 @app.route("/Fatima-Bazzoun-Zeina/assets", methods=["GET"])
 @require_asset_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
 def get_assets():
+    cache = current_app.extensions.get("asset_list_cache")
+    if cache is None:
+        return asset_list_response(), 200
+
+    body, status = cache.get(lambda: asset_list_response().get_data())
+    return current_app.response_class(body, mimetype="application/json", headers={
+        "X-Asset-Cache": status,
+        "Cache-Control": "no-store",
+    })
+
+
+def asset_list_response():
     assets = db.session.execute(
         db.select(Asset).order_by(Asset.id.asc())
     ).scalars().all()
-    return jsonify([serialize_asset(asset) for asset in assets]), 200
+    return jsonify([serialize_asset(asset) for asset in assets])
 
 
 # API 3: Retrieve a specific asset by ID
@@ -1053,6 +1073,7 @@ def update_asset(asset_id):
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "Asset conflicts with current ownership or department records"}), 409
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset updated successfully",
         "asset_id": asset.id,
@@ -1085,6 +1106,7 @@ def delete_asset(asset_id):
             "error": "Cannot delete asset because related records still exist"
         }), 409
 
+    invalidate_asset_list()
     return jsonify({
         "message": "Asset deleted successfully",
         "asset_id": asset_id,

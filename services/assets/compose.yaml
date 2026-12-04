@@ -1,0 +1,24 @@
+services:
+  assets:
+    image: eece435l-assets:sprint2
+    build:
+      context: ../..
+      dockerfile: services/assets/Dockerfile
+    environment:
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY before launching the service}
+      SQLALCHEMY_DATABASE_URI: sqlite:////data/assets.db
+      ASSETS_HOST: 0.0.0.0
+      ASSETS_PORT: "8000"
+      ASSETS_CACHE_TTL_SECONDS: ${ASSETS_CACHE_TTL_SECONDS:-30}
+    ports:
+      - "127.0.0.1:5102:8000"
+    volumes:
+      - assets-data:/data
+    networks:
+      - service-network
+
+volumes:
+  assets-data:
+
+networks:
+  service-network:

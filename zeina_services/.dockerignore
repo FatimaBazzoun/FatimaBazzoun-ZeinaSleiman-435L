@@ -1,0 +1,11 @@
+.venv
+.env
+*.db
+**/__pycache__
+**/target
+evidence
+tests
+profiling
+postman
+.pytest_cache
+.coverage

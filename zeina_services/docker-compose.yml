@@ -1,0 +1,52 @@
+# Docker Compose - Services 1-3 (Zeina Sleiman)
+#   cp .env.example .env   (then set SIRMS_SECRET_KEY)
+#   docker compose up -d --build
+#   docker compose exec users python database/seed.py     (first run only: demo data)
+name: sirms-zeina
+
+x-common: &common
+  restart: unless-stopped
+  networks: [sirms-net]
+  volumes:
+    - sirms-data:/data          # SQLite file lives in a named volume, not in the container
+  environment: &common-env
+    SIRMS_SECRET_KEY: ${SIRMS_SECRET_KEY:?Set SIRMS_SECRET_KEY in the .env file}
+    SIRMS_SECRET_KEY_PREVIOUS: ${SIRMS_SECRET_KEY_PREVIOUS:-}
+    SIRMS_FAULT_INJECTION: ${SIRMS_FAULT_INJECTION:-0}
+
+services:
+  users:
+    <<: *common
+    image: sirms-zeina-users:sprint2
+    build: {context: ., dockerfile: sprint2/users/Dockerfile}
+    ports: ["5201:5001"]
+
+  assets:
+    <<: *common
+    image: sirms-zeina-assets:sprint2
+    build: {context: ., dockerfile: sprint2/assets/Dockerfile}
+    ports: ["5202:5002"]
+    environment:
+      <<: *common-env
+      SIRMS_DEPENDENCY_URLS: users=http://users:5001/health
+    depends_on:
+      users: {condition: service_healthy}
+
+  incidents:
+    <<: *common
+    image: sirms-zeina-incidents:sprint2
+    build: {context: ., dockerfile: sprint2/incidents/Dockerfile}
+    ports: ["5203:5003"]
+    environment:
+      <<: *common-env
+      SIRMS_DEPENDENCY_URLS: users=http://users:5001/health,assets=http://assets:5002/health
+    depends_on:
+      users: {condition: service_healthy}
+      assets: {condition: service_healthy}
+
+volumes:
+  sirms-data:
+
+networks:
+  sirms-net:
+    driver: bridge

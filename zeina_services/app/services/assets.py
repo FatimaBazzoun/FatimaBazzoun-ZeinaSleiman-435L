@@ -12,6 +12,7 @@ PUT    /assets/<id>       - Zeina Sleiman - update an asset (Admin)
 DELETE /assets/<id>       - Zeina Sleiman - delete an asset (Admin)
 """
 from flask import Blueprint, g, jsonify, request
+from sqlalchemy.orm import joinedload
 
 from app.auth import ADMIN, ANALYST, AUDITOR, audit, require_roles
 from app.errors import APIError
@@ -81,7 +82,9 @@ def create_asset():
 @require_roles(ADMIN, AUDITOR, service=SERVICE)
 def get_all_assets():
     """Zeina Sleiman - GET /assets - list all assets"""
-    assets = Asset.query.order_by(Asset.asset_id).all()
+    # Sprint II optimization 2: load each owner in the same SELECT (JOIN) so
+    # to_dict() does not send one more query for each different owner.
+    assets = Asset.query.options(joinedload(Asset.owner)).order_by(Asset.asset_id).all()
     return jsonify({"status": "success", "count": len(assets),
                     "assets": [a.to_dict() for a in assets]}), 200
 
@@ -117,7 +120,7 @@ def search_assets():
     if v := request.args.get("status"):
         q = q.filter(Asset.status == validate_choice(v, "status", ASSET_STATUSES))
 
-    results = q.order_by(Asset.asset_id).all()
+    results = q.options(joinedload(Asset.owner)).order_by(Asset.asset_id).all()
     return jsonify({"status": "success", "criteria": dict(request.args),
                     "count": len(results), "assets": [a.to_dict() for a in results]}), 200
 

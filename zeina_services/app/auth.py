@@ -70,15 +70,32 @@ def _extract_token() -> str:
     return header[len("Bearer "):].strip()
 
 
+def _decode_token(token: str) -> dict:
+    """Verify the signature with the current key, then with the previous key.
+
+    Sprint II key rotation: new tokens are always signed with SIRMS_SECRET_KEY.
+    During a rotation the old key is moved to SIRMS_SECRET_KEY_PREVIOUS, so
+    tokens issued before the change stay valid until that variable is removed.
+    """
+    keys = [current_app.config["SECRET_KEY"]]
+    if current_app.config.get("SECRET_KEY_PREVIOUS"):
+        keys.append(current_app.config["SECRET_KEY_PREVIOUS"])
+    for key in keys:
+        try:
+            return jwt.decode(token, key, algorithms=["HS256"])
+        except jwt.ExpiredSignatureError:
+            raise APIError("Authentication token has expired. Please log in again.", 401)
+        except jwt.InvalidSignatureError:
+            continue
+        except jwt.InvalidTokenError:
+            break
+    raise APIError("Invalid authentication token.", 401)
+
+
 def current_user() -> User:
     """Decode the JWT and load the matching user. Raises 401 on any failure."""
     token = _extract_token()
-    try:
-        payload = jwt.decode(token, current_app.config["SECRET_KEY"], algorithms=["HS256"])
-    except jwt.ExpiredSignatureError:
-        raise APIError("Authentication token has expired. Please log in again.", 401)
-    except jwt.InvalidTokenError:
-        raise APIError("Invalid authentication token.", 401)
+    payload = _decode_token(token)
 
     user = db.session.get(User, int(payload["sub"]))
     if user is None:

@@ -11,9 +11,10 @@ PUT    /incidents/<id>/assign     - Zeina Sleiman - assign to an analyst (Admin)
 PUT    /incidents/<id>/status     - Zeina Sleiman - advance lifecycle status (Admin, Analyst)
 POST   /incidents/<id>/notes      - Zeina Sleiman - add investigation note (Admin, Analyst)
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, g, jsonify, request
+from sqlalchemy.orm import joinedload
 
 from app.auth import ADMIN, ANALYST, AUDITOR, USER, audit, require_roles
 from app.errors import APIError
@@ -87,9 +88,90 @@ def create_incident():
 @require_roles(ADMIN, AUDITOR, service=SERVICE)
 def get_all_incidents():
     """Zeina Sleiman - GET /incidents - list all incidents"""
-    incidents = Incident.query.order_by(Incident.incident_id).all()
+    # Sprint II optimization 3: reporter, analyst and asset are loaded with JOINs
+    # in the same SELECT. Before, to_dict() sent up to three queries per incident.
+    incidents = (Incident.query
+                 .options(joinedload(Incident.reporter), joinedload(Incident.assigned_analyst),
+                          joinedload(Incident.asset))
+                 .order_by(Incident.incident_id).all())
     return jsonify({"status": "success", "count": len(incidents),
                     "incidents": [i.to_dict() for i in incidents]}), 200
+
+
+# --------------------------------------------------------------------------
+# Sprint II - Security Data Analytics  (GET /incidents/analytics)  - Zeina Sleiman
+#   Data source: incidents and assets tables. Every figure is computed by the
+#   database with GROUP BY, so no incident row is loaded into Python.
+#   Intended users: Security Administrator, Security Analyst, Auditor.
+# --------------------------------------------------------------------------
+@incidents_bp.get("/analytics")
+@require_roles(ADMIN, ANALYST, AUDITOR, service=SERVICE)
+def incident_analytics():
+    """Zeina Sleiman - GET /incidents/analytics - aggregated incident statistics"""
+    unknown = set(request.args) - {"days", "top"}
+    if unknown:
+        raise APIError("Unknown analytics parameter(s)", 400,
+                       {"unknown": sorted(unknown), "allowed": ["days", "top"]})
+    days = _bounded_int(request.args.get("days"), "days", 1, 3650)
+    top = _bounded_int(request.args.get("top"), "top", 1, 50) or 5
+
+    filters = []
+    if days is not None:
+        filters.append(Incident.creation_date >= datetime.now(timezone.utc) - timedelta(days=days))
+
+    def grouped(column, choices):
+        rows = dict(db.session.query(column, db.func.count(Incident.incident_id))
+                    .filter(*filters).group_by(column).all())
+        return {choice: rows.get(choice, 0) for choice in choices}
+
+    by_severity = grouped(Incident.severity, SEVERITY_LEVELS)
+    by_status = grouped(Incident.status, INCIDENT_STATUSES)
+    by_category = grouped(Incident.category, INCIDENT_CATEGORIES)
+    total = sum(by_status.values())
+    open_statuses = ("Open", "Under Investigation", "Mitigated")
+
+    trend = (db.session.query(db.func.date(Incident.creation_date), db.func.count(Incident.incident_id))
+             .filter(*filters).group_by(db.func.date(Incident.creation_date))
+             .order_by(db.func.date(Incident.creation_date)).all())
+
+    affected = (db.session.query(Asset.asset_id, Asset.asset_name, Asset.criticality_level,
+                                 db.func.count(Incident.incident_id).label("incidents"))
+                .join(Incident, Incident.asset_id == Asset.asset_id).filter(*filters)
+                .group_by(Asset.asset_id).order_by(db.desc("incidents"), Asset.asset_id)
+                .limit(top).all())
+
+    # Mean time from creation to resolution, in hours (resolved incidents only)
+    hours = (db.func.julianday(Incident.resolution_date) - db.func.julianday(Incident.creation_date)) * 24
+    resolved_count, mean_hours = (db.session.query(db.func.count(Incident.incident_id), db.func.avg(hours))
+                                  .filter(Incident.resolution_date.isnot(None), *filters).one())
+
+    return jsonify({
+        "status": "success",
+        "window_days": days,
+        "total_incidents": total,
+        "open_incidents": sum(by_status[s] for s in open_statuses),
+        "unassigned_open_incidents": Incident.query.filter(
+            Incident.assigned_analyst_id.is_(None), Incident.status.in_(open_statuses), *filters).count(),
+        "open_critical_incidents": Incident.query.filter(
+            Incident.severity == "Critical", Incident.status.in_(open_statuses), *filters).count(),
+        "by_severity": by_severity,
+        "by_status": by_status,
+        "by_category": by_category,
+        "daily_trend": [{"date": day, "incidents": count} for day, count in trend],
+        "most_affected_assets": [{"asset_id": a, "asset_name": n, "criticality_level": c, "incidents": k}
+                                 for a, n, c, k in affected],
+        "resolution": {"resolved_incidents": resolved_count,
+                       "mean_hours_to_resolve": round(mean_hours, 2) if mean_hours is not None else None},
+    }), 200
+
+
+def _bounded_int(value, field, low, high):
+    if value is None:
+        return None
+    number = validate_int(value, field)
+    if not low <= number <= high:
+        raise APIError(f"Parameter '{field}' must be between {low} and {high}", 400)
+    return number
 
 
 # --------------------------------------------------------------------------

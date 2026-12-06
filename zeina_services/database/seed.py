@@ -17,7 +17,7 @@ from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import Asset, Incident, User  # noqa: E402
 
-PASSWORD = "Passw0rd!"
+PASSWORD = os.environ.get("SIRMS_SEED_PASSWORD", "Passw0rd!")  # demo accounts only
 
 USERS = [
     ("Zeina Sleiman", "admin", "admin@sirms.local", "Security", "Security Administrator"),

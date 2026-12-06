@@ -1,3 +1,27 @@
+# Sprint II - Services 1, 2, 3 (Zeina Sleiman)
+
+The Sprint I code below was imported without changes in one commit. Sprint II work was added after it.
+
+| Requirement | Where | How to run (from `zeina_services/`) |
+|---|---|---|
+| 1. PyBuilder + Makefile | `sprint2/<service>/build.py`, `Makefile` | `cd sprint2/users && make install build test coverage package clean` |
+| 2. Pytest | `tests/test_users.py`, `test_assets.py`, `test_incidents.py`, `conftest.py` | `python -m pytest -v` (121 tests, temporary databases only) |
+| 3. Docker | `sprint2/<service>/Dockerfile`, `docker-compose.yml` | `cp .env.example .env`, set the key, `docker compose up -d --build`, `docker compose exec users python database/seed.py` |
+| 4. Profiling | `profiling/` | `python -m profiling.run_profile users after` then `python -m profiling.compare users` |
+| 5. HTTP status codes | `app/errors.py` | `postman/sprint2_collection.json`, or `bash sprint2/http_evidence.sh` |
+| 6a. Health and readiness checks | `app/health.py` | `GET /health`, `GET /ready` on each service |
+| 6b. Secure configuration management | `config.py`, `.env.example`, `sprint2/rotate_key.sh` | `bash sprint2/rotate_key.sh start`, then `finish` |
+| 6c. Security data analytics | `app/services/incidents.py` | `GET /incidents/analytics?days=30&top=5` |
+
+Ports: users 5201 -> 5001, assets 5202 -> 5002, incidents 5203 -> 5003. Real command output is in `evidence/`.
+
+Optimizations measured before and after (see `evidence/profiling/<service>/comparison.txt`):
+1. Users: expression indexes on `lower(username)` and `lower(email)`.
+2. Assets: owners loaded with a JOIN in `GET /assets` and `GET /assets/search`.
+3. Incidents: reporter, analyst and asset loaded with JOINs in `GET /incidents`.
+
+---
+
 # SIRMS Backend - Services 1, 2, 3
 
 Security Incident Detection and Response Management System (EECE 435L Final Project, Sprint I).

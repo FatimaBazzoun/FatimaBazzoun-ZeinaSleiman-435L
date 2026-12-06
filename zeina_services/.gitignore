@@ -4,3 +4,10 @@ __pycache__/
 instance/
 *.db
 .env
+# Sprint II
+!test_*.py
+target/
+.coverage
+htmlcov/
+*.prof
+*.lprof

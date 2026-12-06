@@ -63,3 +63,10 @@ class User(db.Model):
             "created_date": self.created_date.isoformat() if self.created_date else None,
             "last_login_date": self.last_login_date.isoformat() if self.last_login_date else None,
         }
+
+
+# Sprint II optimization 1: every username/email lookup compares lower(column),
+# so the plain unique indexes are not used and SQLite scans the whole table.
+# These expression indexes let the same queries use an index search.
+db.Index("ix_users_username_lower", db.func.lower(User.username))
+db.Index("ix_users_email_lower", db.func.lower(User.email))

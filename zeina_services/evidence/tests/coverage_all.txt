@@ -1,0 +1,28 @@
+$ python -m pytest --cov=app --cov=config --cov-branch --cov-report=term-missing
+........................................................................ [ 59%]
+.................................................                        [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.14.2-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+app\__init__.py                 51      1     12      2    95%   40->42, 96
+app\auth.py                     61      0     14      0   100%
+app\errors.py                   43      3      6      2    90%   39, 56, 77
+app\extensions.py                2      0      0      0   100%
+app\health.py                   43      2      4      0    96%   39-40
+app\models\__init__.py           6      0      0      0   100%
+app\models\asset.py             23      0      2      0   100%
+app\models\incident.py          39      0      2      0   100%
+app\models\log.py               15      1      0      0    93%   32
+app\models\notification.py      16      1      0      0    94%   28
+app\models\user.py              31      0      0      0   100%
+app\services\__init__.py         0      0      0      0   100%
+app\services\assets.py         121      0     50      0   100%
+app\services\incidents.py      138      0     36      0   100%
+app\services\users.py          137      1     58      4    97%   196, 208->214, 214->225, 217->225
+app\validators.py               85      2     46      2    97%   67, 69
+config.py                       55      0     24      0   100%
+------------------------------------------------------------------------
+TOTAL                          866     11    254     10    98%
+121 passed in 12.99s

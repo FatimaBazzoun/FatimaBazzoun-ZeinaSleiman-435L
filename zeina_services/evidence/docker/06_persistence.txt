@@ -1,0 +1,60 @@
+== 6. Persistent storage: data stays in the named volume after the containers are removed ==
+
+$ curl -s -w '\n[HTTP %{http_code}]' -X POST http://127.0.0.1:5202/assets -H 'Authorization: Bearer '$TOKEN -H 'Content-Type: application/json' -d '{"asset_name":"Persistence Check Server","asset_type":"Server","ip_address":"10.9.9.9","department":"IT","owner":"admin","criticality_level":"Low"}'
+{"asset":{"asset_id":11,"asset_name":"Persistence Check Server","asset_type":"Server","criticality_level":"Low","department":"IT","ip_address":"10.9.9.9","location":null,"operating_system":null,"owner_id":1,"owner_username":"admin","status":"Active"},"message":"Asset created successfully","status":"success"}
+
+[HTTP 201][exit code: 0]
+
+$ docker compose down
+ Container sirms-zeina-incidents-1  Stopping
+ Container sirms-zeina-incidents-1  Stopped
+ Container sirms-zeina-incidents-1  Removing
+ Container sirms-zeina-incidents-1  Removed
+ Container sirms-zeina-assets-1  Stopping
+ Container sirms-zeina-assets-1  Stopped
+ Container sirms-zeina-assets-1  Removing
+ Container sirms-zeina-assets-1  Removed
+ Container sirms-zeina-users-1  Stopping
+ Container sirms-zeina-users-1  Stopped
+ Container sirms-zeina-users-1  Removing
+ Container sirms-zeina-users-1  Removed
+ Network sirms-zeina_sirms-net  Removing
+ Network sirms-zeina_sirms-net  Removed
+[exit code: 0]
+
+$ docker ps -a --filter name=sirms-zeina
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+[exit code: 0]
+
+$ docker volume ls --filter name=sirms-zeina
+DRIVER    VOLUME NAME
+local     sirms-zeina_sirms-data
+[exit code: 0]
+
+$ docker compose up -d
+ Network sirms-zeina_sirms-net  Creating
+ Network sirms-zeina_sirms-net  Created
+ Container sirms-zeina-users-1  Creating
+ Container sirms-zeina-users-1  Created
+ Container sirms-zeina-assets-1  Creating
+ Container sirms-zeina-assets-1  Created
+ Container sirms-zeina-incidents-1  Creating
+ Container sirms-zeina-incidents-1  Created
+ Container sirms-zeina-users-1  Starting
+ Container sirms-zeina-users-1  Started
+ Container sirms-zeina-users-1  Waiting
+ Container sirms-zeina-users-1  Healthy
+ Container sirms-zeina-assets-1  Starting
+ Container sirms-zeina-assets-1  Started
+ Container sirms-zeina-users-1  Waiting
+ Container sirms-zeina-assets-1  Waiting
+ Container sirms-zeina-users-1  Healthy
+ Container sirms-zeina-assets-1  Healthy
+ Container sirms-zeina-incidents-1  Starting
+ Container sirms-zeina-incidents-1  Started
+[exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' -H 'Authorization: Bearer '$TOKEN 'http://127.0.0.1:5202/assets/search?asset_name=Persistence'
+{"assets":[{"asset_id":11,"asset_name":"Persistence Check Server","asset_type":"Server","criticality_level":"Low","department":"IT","ip_address":"10.9.9.9","location":null,"operating_system":null,"owner_id":1,"owner_username":"admin","status":"Active"}],"count":1,"criteria":{"asset_name":"Persistence"},"status":"success"}
+
+[HTTP 200][exit code: 0]

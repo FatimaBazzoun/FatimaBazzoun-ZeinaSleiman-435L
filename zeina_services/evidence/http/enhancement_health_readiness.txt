@@ -1,0 +1,78 @@
+Enhancement - Health and Readiness Checks - Services 1, 2, 3 (Zeina Sleiman)
+
+### healthy: liveness
+$ curl http://127.0.0.1:5201/health 
+{"environment":"production","services":["users"],"state":"alive","status":"success","uptime_seconds":0.8}
+
+[HTTP 200]
+
+### healthy: readiness
+$ curl http://127.0.0.1:5201/ready 
+{"checks":{"database":{"latency_ms":0.56,"status":"up"},"signing_key":{"status":"up"}},"services":["users"],"state":"ready","status":"success"}
+
+[HTTP 200]
+
+### healthy: liveness
+$ curl http://127.0.0.1:5202/health 
+{"environment":"production","services":["assets"],"state":"alive","status":"success","uptime_seconds":25.9}
+
+[HTTP 200]
+
+### healthy: readiness
+$ curl http://127.0.0.1:5202/ready 
+{"checks":{"database":{"latency_ms":0.55,"status":"up"},"dependency:users":{"latency_ms":2.57,"status":"up"},"signing_key":{"status":"up"}},"services":["assets"],"state":"ready","status":"success"}
+
+[HTTP 200]
+
+### healthy: liveness
+$ curl http://127.0.0.1:5203/health 
+{"environment":"production","services":["incidents"],"state":"alive","status":"success","uptime_seconds":20.3}
+
+[HTTP 200]
+
+### healthy: readiness
+$ curl http://127.0.0.1:5203/ready 
+{"checks":{"database":{"latency_ms":0.29,"status":"up"},"dependency:assets":{"latency_ms":1.49,"status":"up"},"dependency:users":{"latency_ms":1.53,"status":"up"},"signing_key":{"status":"up"}},"services":["incidents"],"state":"ready","status":"success"}
+
+[HTTP 200]
+ Container sirms-zeina-assets-1  Stopping
+ Container sirms-zeina-assets-1  Stopped
+ Container sirms-zeina-users-1  Stopping
+ Container sirms-zeina-users-1  Stopped
+
+### unhealthy: incidents readiness with users and assets stopped
+$ curl -i http://127.0.0.1:5203/ready 
+HTTP/1.1 503 SERVICE UNAVAILABLE
+Content-Length: 371
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 16:19:03 GMT
+Retry-After: 30
+Server: waitress
+
+{"checks":{"database":{"latency_ms":0.31,"status":"up"},"dependency:assets":{"error":"URLError","latency_ms":33.47,"status":"down"},"dependency:users":{"error":"URLError","latency_ms":42.75,"status":"down"},"signing_key":{"status":"up"}},"message":"Service is not ready: dependency:assets, dependency:users","services":["incidents"],"state":"not ready","status":"error"}
+
+[HTTP 503]
+
+### incidents liveness is still 200 (the process is up)
+$ curl http://127.0.0.1:5203/health 
+{"environment":"production","services":["incidents"],"state":"alive","status":"success","uptime_seconds":41.4}
+
+[HTTP 200]
+ Container sirms-zeina-users-1  Starting
+ Container sirms-zeina-users-1  Started
+ Container sirms-zeina-users-1  Waiting
+ Container sirms-zeina-users-1  Healthy
+ Container sirms-zeina-assets-1  Starting
+ Container sirms-zeina-assets-1  Started
+
+### recovered: incidents readiness
+$ curl http://127.0.0.1:5203/ready 
+{"checks":{"database":{"latency_ms":0.32,"status":"up"},"dependency:assets":{"latency_ms":1.43,"status":"up"},"dependency:users":{"latency_ms":1.49,"status":"up"},"signing_key":{"status":"up"}},"services":["incidents"],"state":"ready","status":"success"}
+
+[HTTP 200]
+
+### Docker uses the same /health route for its container health status
+NAMES                     STATUS
+sirms-zeina-incidents-1   Up 49 seconds (healthy)
+sirms-zeina-assets-1      Up 1 second (health: starting)
+sirms-zeina-users-1       Up 7 seconds (healthy)

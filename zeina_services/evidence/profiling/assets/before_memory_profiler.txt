@@ -1,0 +1,23 @@
+Service: assets | Run: before | Student: Zeina Sleiman
+Workload: 20 x GET /assets with 2,000 assets owned by 500 users (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: memory_profiler
+Process memory before workload: 82.20 MiB
+Peak process memory during workload: 84.55 MiB
+Increase: 2.35 MiB
+
+Line-by-line memory of one request (/assets):
+Filename: c:\Desktop\435L\Sprint2\zeina_services\app\services\assets.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    80   82.629 MiB   82.629 MiB           1   @assets_bp.get("")
+    81                                         @require_roles(ADMIN, AUDITOR, service=SERVICE)
+    82                                         def get_all_assets():
+    83                                             """Zeina Sleiman - GET /assets - list all assets"""
+    84   82.820 MiB    0.191 MiB           1       assets = Asset.query.order_by(Asset.asset_id).all()
+    85   84.285 MiB    1.258 MiB           3       return jsonify({"status": "success", "count": len(assets),
+    86   84.285 MiB    0.207 MiB        2002                       "assets": [a.to_dict() for a in assets]}), 200
+
+

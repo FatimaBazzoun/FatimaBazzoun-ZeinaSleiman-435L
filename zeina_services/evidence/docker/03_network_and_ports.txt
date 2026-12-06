@@ -1,0 +1,56 @@
+== 3. Network: three containers on one bridge network, reached by service name ==
+
+$ docker network inspect sirms-zeina_sirms-net --format '{{.Name}} driver={{.Driver}} subnet={{(index .IPAM.Config 0).Subnet}}{{println}}{{range .Containers}}{{.Name}} {{.IPv4Address}}{{println}}{{end}}'
+sirms-zeina_sirms-net driver=bridge subnet=172.19.0.0/16
+sirms-zeina-users-1 172.19.0.2/16
+sirms-zeina-assets-1 172.19.0.3/16
+sirms-zeina-incidents-1 172.19.0.4/16
+
+[exit code: 0]
+
+$ docker compose exec -T incidents python -c "import urllib.request; print(urllib.request.urlopen('http://users:5001/health').read().decode())"
+{"environment":"production","services":["users"],"state":"alive","status":"success","uptime_seconds":16.2}
+
+[exit code: 0]
+
+$ docker compose exec -T incidents python -c "import urllib.request; print(urllib.request.urlopen('http://assets:5002/ready').read().decode())"
+{"checks":{"database":{"latency_ms":0.86,"status":"up"},"dependency:users":{"latency_ms":8.95,"status":"up"},"signing_key":{"status":"up"}},"services":["assets"],"state":"ready","status":"success"}
+
+[exit code: 0]
+
+== Host ports 5201-5203 map to container ports 5001-5003 ==
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5201/ready
+{"checks":{"database":{"latency_ms":0.55,"status":"up"},"signing_key":{"status":"up"}},"services":["users"],"state":"ready","status":"success"}
+
+[HTTP 200][exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5202/ready
+{"checks":{"database":{"latency_ms":0.43,"status":"up"},"dependency:users":{"latency_ms":1.51,"status":"up"},"signing_key":{"status":"up"}},"services":["assets"],"state":"ready","status":"success"}
+
+[HTTP 200][exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5203/ready
+{"checks":{"database":{"latency_ms":0.32,"status":"up"},"dependency:assets":{"latency_ms":1.14,"status":"up"},"dependency:users":{"latency_ms":1.32,"status":"up"},"signing_key":{"status":"up"}},"services":["incidents"],"state":"ready","status":"success"}
+
+[HTTP 200][exit code: 0]
+
+== One token from the users container is accepted by the other two containers ==
+$ TOKEN=$(curl -s -X POST http://127.0.0.1:5201/users/login ... )   # token length: 209
+
+$ curl -s -w '\n[HTTP %{http_code}]' -H 'Authorization: Bearer '$TOKEN 'http://127.0.0.1:5202/assets/search?criticality_level=Critical' | cut -c1-400
+{"assets":[{"asset_id":1,"asset_name":"Finance DB Server","asset_type":"Server","criticality_level":"Critical","department":"Finance","ip_address":"10.0.1.10","location":"Beirut DC - Rack 3","operating_system":"Ubuntu 22.04","owner_id":4,"owner_username":"user1","status":"Active"},{"asset_id":4,"asset_name":"Core Switch 01","asset_type":"Network Device","criticality_level":"Critical","department":
+
+[HTTP 200]
+[exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' -H 'Authorization: Bearer '$TOKEN http://127.0.0.1:5203/incidents/analytics | cut -c1-600
+{"by_category":{"Account Compromise":0,"Data Leakage":1,"Denial of Service":1,"Malware Infection":1,"Other":1,"Phishing Attack":1,"Unauthorized Access":1},"by_severity":{"Critical":2,"High":2,"Low":1,"Medium":1},"by_status":{"Closed":0,"Mitigated":0,"Open":6,"Resolved":0,"Under Investigation":0},"daily_trend":[{"date":"2026-12-06","incidents":6}],"most_affected_assets":[{"asset_id":1,"asset_name":"Finance DB Server","criticality_level":"Critical","incidents":1},{"asset_id":2,"asset_name":"HR Workstation 07","criticality_level":"Medium","incidents":1},{"asset_id":3,"asset_name":"Payroll Applica
+
+[HTTP 200]
+[exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' -H 'Authorization: Bearer '$TOKEN http://127.0.0.1:5202/users
+{"message":"The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.","status":"error"}
+
+[HTTP 404][exit code: 0]

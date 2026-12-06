@@ -1,0 +1,8 @@
+Service: users | Student: Zeina Sleiman
+Workload: 200 x GET /users/<username> with 20,000 users in the table
+
+Measurement                             Before       After      Change
+Wall time, median of 5 runs (s)         5.3137      0.3466      -93.5%
+cProfile total time (s)                 6.1246      1.3013      -78.8%
+SQL statements per workload                400         400       +0.0%
+Peak process memory (MiB)                86.54       86.37       -0.2%

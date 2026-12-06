@@ -1,0 +1,29 @@
+Service: assets | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /assets with 2,000 assets owned by 500 users (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         1431136 function calls (1350816 primitive calls) in 2.801 seconds
+
+   Ordered by: internal time
+   List reduced from 672 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+80020/40020    0.410    0.000    1.133    0.000 loading.py:1077(_instance)
+       40    0.353    0.009    0.353    0.009 {method 'fetchall' of 'sqlite3.Cursor' objects}
+   520080    0.309    0.000    0.309    0.000 attributes.py:558(__get__)
+    40000    0.248    0.000    0.557    0.000 asset.py:30(to_dict)
+79940/40020    0.244    0.000    0.667    0.000 loading.py:1355(_populate_full)
+       40    0.226    0.006    0.226    0.006 encoder.py:207(iterencode)
+    50000    0.147    0.000    0.267    0.000 instrumentation.py:493(new_instance)
+       20    0.089    0.004    2.513    0.126 assets.py:81(get_all_assets)
+       20    0.088    0.004    2.748    0.137 auth.py:120(wrapper)
+    80040    0.081    0.000    0.087    0.000 identity.py:219(get)
+       80    0.079    0.001    1.567    0.020 loading.py:216(chunks)
+    50000    0.077    0.000    0.077    0.000 state.py:206(__init__)
+    50000    0.047    0.000    0.092    0.000 state.py:540(_cleanup)
+    40000    0.042    0.000    0.491    0.000 strategies.py:2968(load_scalar_from_joined_new_row)
+    49980    0.031    0.000    0.045    0.000 identity.py:262(_fast_discard)
+
+

@@ -1,0 +1,80 @@
+Service 2 - Asset Management - HTTP status codes (Zeina Sleiman)
+
+### 200 OK - get asset 1
+$ curl http://127.0.0.1:5202/assets/1 -H Authorization:\ Bearer\ <token> 
+{"asset":{"asset_id":1,"asset_name":"Finance DB Server","asset_type":"Server","criticality_level":"Critical","department":"Finance","ip_address":"10.0.1.10","location":"Beirut DC - Rack 3","operating_system":"Ubuntu 22.04","owner_id":4,"owner_username":"user1","related_incidents":[{"incident_id":3,"severity":"Critical","status":"Open","title":"Unauthorized login to Finance DB"}],"status":"Active"},"status":"success"}
+
+[HTTP 200]
+
+### 400 Bad Request - invalid IP address
+$ curl -X POST http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"asset_name\":\"X\"\,\"asset_type\":\"Server\"\,\"ip_address\":\"999.1.1.1\"\,\"department\":\"IT\"\,\"owner\":\"admin\"\,\"criticality_level\":\"Low\"\} 
+{"details":{"received":"999.1.1.1"},"message":"Invalid IP address format","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - missing required fields
+$ curl -X POST http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"asset_name\":\"X\"\} 
+{"details":{"missing_fields":["asset_type","ip_address","department","owner","criticality_level"]},"message":"Missing required fields","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - unknown search parameter
+$ curl http://127.0.0.1:5202/assets/search\?colour=red -H Authorization:\ Bearer\ <token> 
+{"details":{"allowed":["asset_name","asset_type","criticality_level","department","ip_address","status"],"unknown":["colour"]},"message":"Unknown search parameter(s)","status":"error"}
+
+[HTTP 400]
+
+### 401 Unauthorized - no token
+$ curl http://127.0.0.1:5202/assets 
+{"message":"Missing authentication token. Send 'Authorization: Bearer <token>'","status":"error"}
+
+[HTTP 401]
+
+### 403 Forbidden - Security Analyst creates an asset
+$ curl -X POST http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"asset_name\":\"X\"\,\"asset_type\":\"Server\"\,\"ip_address\":\"10.1.1.1\"\,\"department\":\"IT\"\,\"owner\":\"admin\"\,\"criticality_level\":\"Low\"\} 
+{"message":"User does not have permission to perform this operation","status":"error"}
+
+[HTTP 403]
+
+### 404 Not Found - asset does not exist
+$ curl http://127.0.0.1:5202/assets/9999 -H Authorization:\ Bearer\ <token> 
+{"details":{"asset_id":9999},"message":"Asset not found","status":"error"}
+
+[HTTP 404]
+
+### 404 Not Found - owner does not exist
+$ curl -X PUT http://127.0.0.1:5202/assets/2 -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"owner\":\"ghost\"\} 
+{"details":{"owner":"ghost"},"message":"Owner not found","status":"error"}
+
+[HTTP 404]
+
+### 500 Internal Server Error - unexpected failure (fault injection)
+$ curl http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ internal 
+{"details":{"reference":"6a9dc64f3a1b"},"message":"Internal server error","status":"error"}
+
+[HTTP 500]
+
+### 503 Service Unavailable - database not available (fault injection)
+$ curl -i http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ unavailable 
+HTTP/1.1 503 SERVICE UNAVAILABLE
+Content-Length: 117
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 16:18:29 GMT
+Retry-After: 30
+Server: waitress
+
+{"details":{"dependency":"database"},"message":"Service temporarily unavailable. Try again later.","status":"error"}
+
+[HTTP 503]
+
+### 503 Service Unavailable - /ready while the users container is stopped
+$ curl http://127.0.0.1:5202/ready 
+{"checks":{"database":{"latency_ms":0.45,"status":"up"},"dependency:users":{"error":"URLError","latency_ms":40.5,"status":"down"},"signing_key":{"status":"up"}},"message":"Service is not ready: dependency:users","services":["assets"],"state":"not ready","status":"error"}
+
+[HTTP 503]
+
+### 200 OK - /ready after the users container is started again
+$ curl http://127.0.0.1:5202/ready 
+{"checks":{"database":{"latency_ms":0.27,"status":"up"},"dependency:users":{"latency_ms":1.57,"status":"up"},"signing_key":{"status":"up"}},"services":["assets"],"state":"ready","status":"success"}
+
+[HTTP 200]

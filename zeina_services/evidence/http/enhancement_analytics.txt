@@ -1,0 +1,109 @@
+Enhancement - Security Data Analytics - Service 3 (Zeina Sleiman)
+(Setup: incident 3 assigned and moved to Resolved; one more Critical incident reported on asset 1.)
+
+### 200 OK - analytics for all incidents (Auditor, Analyst and Admin are permitted)
+$ curl http://127.0.0.1:5203/incidents/analytics -H Authorization:\ Bearer\ <token> 
+{
+  "by_category": {
+    "Account Compromise": 0,
+    "Data Leakage": 1,
+    "Denial of Service": 1,
+    "Malware Infection": 1,
+    "Other": 2,
+    "Phishing Attack": 1,
+    "Unauthorized Access": 2
+  },
+  "by_severity": {
+    "Critical": 3,
+    "High": 2,
+    "Low": 2,
+    "Medium": 1
+  },
+  "by_status": {
+    "Closed": 0,
+    "Mitigated": 0,
+    "Open": 7,
+    "Resolved": 1,
+    "Under Investigation": 0
+  },
+  "daily_trend": [
+    {
+      "date": "2026-12-06",
+      "incidents": 8
+    }
+  ],
+  "most_affected_assets": [
+    {
+      "asset_id": 1,
+      "asset_name": "Finance DB Server",
+      "criticality_level": "Critical",
+      "incidents": 2
+    },
+    {
+      "asset_id": 5,
+      "asset_name": "Marketing Laptop",
+      "criticality_level": "Low",
+      "incidents": 2
+    },
+    {
+      "asset_id": 2,
+      "asset_name": "HR Workstation 07",
+      "criticality_level": "Medium",
+      "incidents": 1
+    },
+    {
+      "asset_id": 3,
+      "asset_name": "Payroll Application",
+      "criticality_level": "High",
+      "incidents": 1
+    },
+    {
+      "asset_id": 6,
+      "asset_name": "Customer Database",
+      "criticality_level": "Critical",
+      "incidents": 1
+    }
+  ],
+  "open_critical_incidents": 2,
+  "open_incidents": 7,
+  "resolution": {
+    "mean_hours_to_resolve": 0.03,
+    "resolved_incidents": 1
+  },
+  "status": "success",
+  "total_incidents": 8,
+  "unassigned_open_incidents": 7,
+  "window_days": null
+}
+
+[HTTP 200]
+
+### 200 OK - last 7 days, top 2 assets
+$ curl http://127.0.0.1:5203/incidents/analytics\?days=7\&top=2 -H Authorization:\ Bearer\ <token> 
+{"by_category":{"Account Compromise":0,"Data Leakage":1,"Denial of Service":1,"Malware Infection":1,"Other":2,"Phishing Attack":1,"Unauthorized Access":2},"by_severity":{"Critical":3,"High":2,"Low":2,"Medium":1},"by_status":{"Closed":0,"Mitigated":0,"Open":7,"Resolved":1,"Under Investigation":0},"daily_trend":[{"date":"2026-12-06","incidents":8}],"most_affected_assets":[{"asset_id":1,"asset_name":"Finance DB Server","criticality_level":"Critical","incidents":2},{"asset_id":5,"asset_name":"Marketing Laptop","criticality_level":"Low","incidents":2}],"open_critical_incidents":2,"open_incidents":7,"resolution":{"mean_hours_to_resolve":0.03,"resolved_incidents":1},"status":"success","total_incide
+
+[HTTP 200]
+
+### 400 Bad Request - days out of range
+$ curl http://127.0.0.1:5203/incidents/analytics\?days=0 -H Authorization:\ Bearer\ <token> 
+{"message":"Parameter 'days' must be between 1 and 3650","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - unknown parameter
+$ curl http://127.0.0.1:5203/incidents/analytics\?group=team -H Authorization:\ Bearer\ <token> 
+{"details":{"allowed":["days","top"],"unknown":["group"]},"message":"Unknown analytics parameter(s)","status":"error"}
+
+[HTTP 400]
+
+### 401 Unauthorized - no token
+$ curl http://127.0.0.1:5203/incidents/analytics 
+{"message":"Missing authentication token. Send 'Authorization: Bearer <token>'","status":"error"}
+
+[HTTP 401]
+
+### 403 Forbidden - Regular User is not permitted
+$ curl http://127.0.0.1:5203/incidents/analytics -H Authorization:\ Bearer\ <token> 
+{"message":"User does not have permission to perform this operation","status":"error"}
+
+[HTTP 403]

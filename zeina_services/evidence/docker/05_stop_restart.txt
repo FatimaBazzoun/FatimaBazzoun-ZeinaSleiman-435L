@@ -1,0 +1,49 @@
+== 5. Stop and restart a container; readiness of the dependent service ==
+
+$ docker compose stop users
+ Container sirms-zeina-users-1  Stopping
+ Container sirms-zeina-users-1  Stopped
+[exit code: 0]
+
+$ docker compose ps -a
+NAME                      IMAGE                           COMMAND           SERVICE     CREATED          STATUS                                PORTS
+sirms-zeina-assets-1      sirms-zeina-assets:sprint2      "python run.py"   assets      31 seconds ago   Up 24 seconds (healthy)               0.0.0.0:5202->5002/tcp, [::]:5202->5002/tcp
+sirms-zeina-incidents-1   sirms-zeina-incidents:sprint2   "python run.py"   incidents   31 seconds ago   Up 19 seconds (healthy)               0.0.0.0:5203->5003/tcp, [::]:5203->5003/tcp
+sirms-zeina-users-1       sirms-zeina-users:sprint2       "python run.py"   users       31 seconds ago   Exited (137) Less than a second ago   
+[exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5203/ready
+{"checks":{"database":{"latency_ms":0.29,"status":"up"},"dependency:assets":{"latency_ms":1.6,"status":"up"},"dependency:users":{"error":"URLError","latency_ms":37.89,"status":"down"},"signing_key":{"status":"up"}},"message":"Service is not ready: dependency:users","services":["incidents"],"state":"not ready","status":"error"}
+
+[HTTP 503][exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5203/health
+{"environment":"production","services":["incidents"],"state":"alive","status":"success","uptime_seconds":18.7}
+
+[HTTP 200][exit code: 0]
+
+$ curl -s -m 3 -w '\n[HTTP %{http_code}]' http://127.0.0.1:5201/health
+
+[HTTP 000][exit code: 7]
+
+$ docker compose start users
+ Container sirms-zeina-users-1  Starting
+ Container sirms-zeina-users-1  Started
+[exit code: 0]
+
+$ curl -s -w '\n[HTTP %{http_code}]' http://127.0.0.1:5203/ready
+{"checks":{"database":{"latency_ms":0.35,"status":"up"},"dependency:assets":{"latency_ms":1.23,"status":"up"},"dependency:users":{"latency_ms":1.62,"status":"up"},"signing_key":{"status":"up"}},"services":["incidents"],"state":"ready","status":"success"}
+
+[HTTP 200][exit code: 0]
+
+$ docker compose restart assets
+ Container sirms-zeina-assets-1  Restarting
+ Container sirms-zeina-assets-1  Started
+[exit code: 0]
+
+$ docker compose ps
+NAME                      IMAGE                           COMMAND           SERVICE     CREATED          STATUS                           PORTS
+sirms-zeina-assets-1      sirms-zeina-assets:sprint2      "python run.py"   assets      46 seconds ago   Up 1 second (health: starting)   0.0.0.0:5202->5002/tcp, [::]:5202->5002/tcp
+sirms-zeina-incidents-1   sirms-zeina-incidents:sprint2   "python run.py"   incidents   46 seconds ago   Up 34 seconds (healthy)          0.0.0.0:5203->5003/tcp, [::]:5203->5003/tcp
+sirms-zeina-users-1       sirms-zeina-users:sprint2       "python run.py"   users       46 seconds ago   Up 14 seconds (healthy)          0.0.0.0:5201->5001/tcp, [::]:5201->5001/tcp
+[exit code: 0]

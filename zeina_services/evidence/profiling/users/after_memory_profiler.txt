@@ -1,0 +1,32 @@
+Service: users | Run: after | Student: Zeina Sleiman
+Workload: 200 x GET /users/<username> with 20,000 users in the table (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: memory_profiler
+Process memory before workload: 86.16 MiB
+Peak process memory during workload: 86.37 MiB
+Increase: 0.20 MiB
+
+Line-by-line memory of one request (/users/USER00042):
+Filename: c:\Desktop\435L\Sprint2\zeina_services\app\services\users.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+   142   86.383 MiB   86.383 MiB           1   @users_bp.get("/<string:username>")
+   143                                         @require_roles(ADMIN, AUDITOR, USER, service=SERVICE)
+   144                                         def get_user_by_username(username):
+   145                                             """Zeina Sleiman - GET /users/<username> - retrieve one user"""
+   146   86.387 MiB    0.004 MiB           1       user = User.query.filter(db.func.lower(User.username) == username.lower()).first()
+   147   86.387 MiB    0.000 MiB           1       if user is None:
+   148                                                 raise APIError("User not found", 404, {"username": username})
+   149                                         
+   150                                             # Regular users may only look at their own account
+   151   86.387 MiB    0.000 MiB           1       if g.user.role == USER and g.user.user_id != user.user_id:
+   152                                                 audit("UNAUTHORIZED_ACCESS",
+   153                                                       f"User '{g.user.username}' tried to view account '{username}'",
+   154                                                       SERVICE, "Warning", g.user.user_id)
+   155                                                 raise APIError("User does not have permission to perform this operation", 403)
+   156                                         
+   157   86.387 MiB    0.000 MiB           1       return jsonify({"status": "success", "user": user.to_dict()}), 200
+
+

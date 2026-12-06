@@ -1,0 +1,47 @@
+$ python -m pytest tests/test_assets.py -v
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Desktop\435L\Sprint2\zeina_services\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: c:\Desktop\435L\Sprint2\zeina_services
+configfile: pytest.ini
+plugins: cov-7.1.0
+collecting ... collected 35 items
+
+tests/test_assets.py::test_validate_ip_accepts_ipv4_and_ipv6[10.0.0.1] PASSED [  2%]
+tests/test_assets.py::test_validate_ip_accepts_ipv4_and_ipv6[255.255.255.255] PASSED [  5%]
+tests/test_assets.py::test_validate_ip_accepts_ipv4_and_ipv6[0.0.0.0] PASSED [  8%]
+tests/test_assets.py::test_validate_ip_accepts_ipv4_and_ipv6[2001:db8::1] PASSED [ 11%]
+tests/test_assets.py::test_validate_ip_rejects_invalid[256.1.1.1] PASSED [ 14%]
+tests/test_assets.py::test_validate_ip_rejects_invalid[10.0.0] PASSED    [ 17%]
+tests/test_assets.py::test_validate_ip_rejects_invalid[abc] PASSED       [ 20%]
+tests/test_assets.py::test_validate_ip_rejects_invalid[10.0.0.1/24] PASSED [ 22%]
+tests/test_assets.py::test_validate_ip_rejects_invalid[] PASSED          [ 25%]
+tests/test_assets.py::test_validate_int_rules PASSED                     [ 28%]
+tests/test_assets.py::test_like_escape_makes_wildcards_literal PASSED    [ 31%]
+tests/test_assets.py::test_resolve_owner_by_id_username_and_missing PASSED [ 34%]
+tests/test_assets.py::test_create_asset_success_normalises_choices PASSED [ 37%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change0-400] PASSED [ 40%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change1-400] PASSED [ 42%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change2-400] PASSED [ 45%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change3-400] PASSED [ 48%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change4-400] PASSED [ 51%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change5-400] PASSED [ 54%]
+tests/test_assets.py::test_create_asset_rejects_invalid_input[change6-404] PASSED [ 57%]
+tests/test_assets.py::test_create_asset_requires_admin PASSED            [ 60%]
+tests/test_assets.py::test_list_and_get_asset_role_rules PASSED          [ 62%]
+tests/test_assets.py::test_list_assets_loads_owners_in_one_query PASSED  [ 65%]
+tests/test_assets.py::test_search_filters_and_validation PASSED          [ 68%]
+tests/test_assets.py::test_update_asset_returns_before_and_after PASSED  [ 71%]
+tests/test_assets.py::test_update_asset_errors PASSED                    [ 74%]
+tests/test_assets.py::test_delete_asset_rules PASSED                     [ 77%]
+tests/test_assets.py::test_unexpected_error_returns_500_without_internal_details PASSED [ 80%]
+tests/test_assets.py::test_database_failure_returns_503_with_retry_after PASSED [ 82%]
+tests/test_assets.py::test_fault_header_is_ignored_when_fault_injection_is_off PASSED [ 85%]
+tests/test_assets.py::test_unknown_route_and_wrong_method_are_json_errors PASSED [ 88%]
+tests/test_assets.py::test_health_is_public_and_ready_reports_database PASSED [ 91%]
+tests/test_assets.py::test_ready_returns_503_when_database_is_down PASSED [ 94%]
+tests/test_assets.py::test_ready_returns_503_when_a_dependency_is_unreachable PASSED [ 97%]
+tests/test_assets.py::test_only_selected_services_are_registered PASSED  [100%]
+
+============================= 35 passed in 2.17s ==============================
+[exit code: 0]

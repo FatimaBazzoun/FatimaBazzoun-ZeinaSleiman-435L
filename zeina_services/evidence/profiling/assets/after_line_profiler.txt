@@ -1,0 +1,52 @@
+Service: assets | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /assets with 2,000 assets owned by 500 users (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 7.47797 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\services\assets.py
+Function: get_all_assets at line 81
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    81                                           @assets_bp.get("")
+    82                                           @require_roles(ADMIN, AUDITOR, service=SERVICE)
+    83                                           def get_all_assets():
+    84                                               """Zeina Sleiman - GET /assets - list all assets"""
+    85                                               # Sprint II optimization 2: load each owner in the same SELECT (JOIN) so
+    86                                               # to_dict() does not send one more query for each different owner.
+    87        20       4869.5    243.5     65.1      assets = Asset.query.options(joinedload(Asset.owner)).order_by(Asset.asset_id).all()
+    88        60        214.6      3.6      2.9      return jsonify({"status": "success", "count": len(assets),
+    89        40       2393.8     59.8     32.0                      "assets": [a.to_dict() for a in assets]}), 200
+
+Total time: 2.19846 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\models\asset.py
+Function: Asset.to_dict at line 30
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    30                                               def to_dict(self, include_relations=False) -> dict:
+    31     40000         56.5      0.0      2.6          data = {
+    32     40000        186.8      0.0      8.5              "asset_id": self.asset_id,
+    33     40000        163.7      0.0      7.4              "asset_name": self.asset_name,
+    34     40000        161.9      0.0      7.4              "asset_type": self.asset_type,
+    35     40000        165.7      0.0      7.5              "ip_address": self.ip_address,
+    36     40000        160.3      0.0      7.3              "operating_system": self.operating_system,
+    37     40000        161.8      0.0      7.4              "owner_id": self.owner_id,
+    38     40000        453.9      0.0     20.6              "owner_username": self.owner.username if self.owner else None,
+    39     40000        162.1      0.0      7.4              "department": self.department,
+    40     40000        158.5      0.0      7.2              "location": self.location,
+    41     40000        159.0      0.0      7.2              "criticality_level": self.criticality_level,
+    42     40000        158.6      0.0      7.2              "status": self.status,
+    43                                                   }
+    44     40000         23.5      0.0      1.1          if include_relations:
+    45                                                       data["related_incidents"] = [
+    46                                                           {"incident_id": i.incident_id, "title": i.title,
+    47                                                            "severity": i.severity, "status": i.status}
+    48                                                           for i in self.incidents
+    49                                                       ]
+    50     40000         26.0      0.0      1.2          return data
+

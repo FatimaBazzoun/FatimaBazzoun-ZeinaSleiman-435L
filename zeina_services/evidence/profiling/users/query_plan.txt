@@ -1,0 +1,3 @@
+Query: SELECT * FROM users WHERE lower(users.username) = ?
+After  (ix_users_username_lower present): ['SEARCH users USING INDEX ix_users_username_lower (<expr>=?)']
+Before (ix_users_username_lower removed): ['SCAN users']

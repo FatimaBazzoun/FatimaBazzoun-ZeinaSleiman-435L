@@ -1,0 +1,29 @@
+Service: users | Run: before | Student: Zeina Sleiman
+Workload: 200 x GET /users/<username> with 20,000 users in the table (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         518515 function calls (516715 primitive calls) in 6.125 seconds
+
+   Ordered by: internal time
+   List reduced from 681 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      400    3.108    0.008    3.108    0.008 {method 'execute' of 'sqlite3.Cursor' objects}
+      800    0.077    0.000    0.151    0.000 loading.py:216(chunks)
+      400    0.072    0.000    0.072    0.000 encoder.py:207(iterencode)
+      400    0.063    0.000    0.122    0.000 cache_key.py:209(_generate_cache_key)
+      400    0.062    0.000    3.262    0.008 base.py:1872(_exec_single_context)
+      200    0.053    0.000    6.111    0.031 testing.py:204(open)
+      600    0.051    0.000    0.086    0.000 api_jws.py:326(_decode_base64url_segment)
+    49200    0.050    0.000    0.061    0.000 {built-in method builtins.isinstance}
+      400    0.045    0.000    0.202    0.001 loading.py:82(instances)
+      400    0.045    0.000    0.073    0.000 loading.py:821(_instance_processor)
+      200    0.045    0.000    0.057    0.000 query.py:574(_statement_20)
+    10199    0.044    0.000    0.044    0.000 {built-in method builtins.len}
+      200    0.042    0.000    0.042    0.000 sessions.py:73(__init__)
+      200    0.038    0.000    3.602    0.018 query.py:2795(first)
+     1800    0.038    0.000    0.140    0.000 coercions.py:323(expect)
+
+

@@ -72,6 +72,8 @@ def create_app(config=None):
 
     with app.app_context():
         db.create_all()
+        from app.models.incident import ensure_incident_indexes
+        ensure_incident_indexes(db.engine)
 
     return app
 

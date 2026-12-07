@@ -207,3 +207,51 @@ def test_analytics_rejects_invalid_parameters(client, auth, query):
 def test_analytics_access_control(client, auth):
     assert client.get("/incidents/analytics").status_code == 401
     assert client.get("/incidents/analytics", headers=auth("user1")).status_code == 403
+
+
+# ---- Sprint II enhancement: Database Indexing --------------------------------
+OPEN_CRITICAL_SQL = ("SELECT count(*) FROM incidents WHERE severity = 'Critical' "
+                     "AND status IN ('Open', 'Under Investigation', 'Mitigated')")
+
+
+def _plan(sql):
+    return " ".join(row[3] for row in db.session.execute(db.text("EXPLAIN QUERY PLAN " + sql)).all())
+
+
+def test_incident_indexes_exist(app):
+    names = {row[0] for row in db.session.execute(db.text(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'incidents'")).all()}
+    assert {"ix_incidents_status_severity", "ix_incidents_creation_date", "ix_incidents_asset_id"} <= names
+
+
+def test_open_critical_count_uses_the_status_severity_index(app):
+    plan = _plan(OPEN_CRITICAL_SQL)
+    assert "ix_incidents_status_severity" in plan and "SCAN incidents" not in plan
+
+
+def test_date_window_uses_the_creation_date_index(app):
+    plan = _plan("SELECT count(*) FROM incidents WHERE creation_date >= '2026-01-01'")
+    assert "ix_incidents_creation_date" in plan
+
+
+def test_query_scans_the_table_when_the_index_is_removed(app):
+    db.session.execute(db.text("DROP INDEX ix_incidents_status_severity"))
+    assert "SCAN incidents" in _plan(OPEN_CRITICAL_SQL)
+
+
+def test_indexes_are_added_to_a_database_made_before_sprint_two(app):
+    from app.models.incident import ensure_incident_indexes
+    db.session.execute(db.text("DROP INDEX ix_incidents_creation_date"))
+    db.session.commit()
+    ensure_incident_indexes(db.engine)
+    ensure_incident_indexes(db.engine)                      # second call must be safe
+    assert "ix_incidents_creation_date" in _plan("SELECT count(*) FROM incidents WHERE creation_date >= '2026-01-01'")
+
+
+def test_analytics_numbers_do_not_change_without_the_indexes(client, auth, app):
+    with_indexes = client.get("/incidents/analytics", headers=auth("admin")).get_json()
+    for name in ("ix_incidents_status_severity", "ix_incidents_creation_date", "ix_incidents_asset_id"):
+        db.session.execute(db.text(f"DROP INDEX {name}"))
+    db.session.commit()
+    without = client.get("/incidents/analytics", headers=auth("admin")).get_json()
+    assert with_indexes == without

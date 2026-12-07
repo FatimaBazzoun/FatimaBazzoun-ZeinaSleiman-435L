@@ -91,3 +91,19 @@ class InvestigationNote(db.Model):
             "note_content": self.note_content,
             "creation_timestamp": self.creation_timestamp.isoformat(),
         }
+
+
+# Sprint II enhancement (Database Indexing): the analytics and list queries filter on
+# these columns. SQLite makes no index for a foreign key, so without them every query
+# reads the whole table. The indexes change no data and no response.
+INCIDENT_INDEXES = (
+    db.Index("ix_incidents_status_severity", Incident.status, Incident.severity),
+    db.Index("ix_incidents_creation_date", Incident.creation_date),
+    db.Index("ix_incidents_asset_id", Incident.asset_id),
+)
+
+
+def ensure_incident_indexes(engine):
+    """Add the indexes to a database that was created before Sprint II (create_all skips old tables)."""
+    for index in INCIDENT_INDEXES:
+        index.create(engine, checkfirst=True)

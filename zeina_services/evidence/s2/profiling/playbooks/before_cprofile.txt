@@ -1,0 +1,30 @@
+Service: playbooks | Run: before | Student: Zeina Sleiman
+Workload: 20 x GET /playbooks with 300 playbooks and 1,200 response actions
+Optimization (off): the actions of all playbooks are read with one query (before: one query for each playbook)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         2865542 function calls (2847322 primitive calls) in 5.115 seconds
+
+   Ordered by: internal time
+   List reduced from 681 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     6060    0.819    0.000    0.819    0.000 {method 'execute' of 'sqlite3.Cursor' objects}
+     6060    0.178    0.000    0.352    0.000 cache_key.py:209(_generate_cache_key)
+     6000    0.157    0.000    4.172    0.001 strategies.py:1040(_emit_lazyload)
+    30040    0.116    0.000    0.302    0.000 loading.py:1077(_instance)
+     6060    0.114    0.000    0.114    0.000 {method 'fetchall' of 'sqlite3.Cursor' objects}
+     6060    0.102    0.000    0.227    0.000 loading.py:821(_instance_processor)
+     6060    0.099    0.000    0.490    0.000 loading.py:82(instances)
+18180/18160    0.099    0.000    0.123    0.000 langhelpers.py:1452(__get__)
+    24000    0.095    0.000    0.302    0.000 app.py:2500(serialize_response_action)
+   240120    0.094    0.000    4.504    0.000 attributes.py:558(__get__)
+     6060    0.083    0.000    1.146    0.000 base.py:1872(_exec_single_context)
+     6060    0.082    0.000    0.149    0.000 default.py:1564(_init_compiled)
+     6060    0.080    0.000    0.094    0.000 result.py:262(__init__)
+    30000    0.074    0.000    0.074    0.000 {method 'isoformat' of 'datetime.datetime' objects}
+    12120    0.068    0.000    0.518    0.000 loading.py:216(chunks)
+
+

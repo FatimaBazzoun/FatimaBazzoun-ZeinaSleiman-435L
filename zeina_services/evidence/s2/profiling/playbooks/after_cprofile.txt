@@ -1,0 +1,30 @@
+Service: playbooks | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /playbooks with 300 playbooks and 1,200 response actions
+Optimization (on): the actions of all playbooks are read with one query (before: one query for each playbook)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         1151062 function calls (1150722 primitive calls) in 0.890 seconds
+
+   Ordered by: internal time
+   List reduced from 760 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    30040    0.079    0.000    0.234    0.000 loading.py:1077(_instance)
+   240140    0.069    0.000    0.069    0.000 attributes.py:558(__get__)
+    24000    0.069    0.000    0.200    0.000 app.py:2500(serialize_response_action)
+    30040    0.051    0.000    0.051    0.000 state.py:206(__init__)
+       20    0.046    0.002    0.046    0.002 encoder.py:207(iterencode)
+       80    0.041    0.001    0.041    0.001 {method 'fetchall' of 'sqlite3.Cursor' objects}
+    30000    0.041    0.000    0.041    0.000 {method 'isoformat' of 'datetime.datetime' objects}
+    30040    0.040    0.000    0.040    0.000 loading.py:1355(_populate_full)
+    30040    0.034    0.000    0.096    0.000 instrumentation.py:493(new_instance)
+    54000    0.033    0.000    0.095    0.000 app.py:544(serialize_user_timestamp)
+  160/120    0.031    0.000    0.437    0.004 loading.py:216(chunks)
+       20    0.024    0.001    0.807    0.040 app.py:2587(get_playbooks)
+     6000    0.023    0.000    0.257    0.000 app.py:2506(serialize_playbook)
+       80    0.022    0.000    0.022    0.000 {method 'execute' of 'sqlite3.Cursor' objects}
+    30040    0.014    0.000    0.027    0.000 state.py:540(_cleanup)
+
+

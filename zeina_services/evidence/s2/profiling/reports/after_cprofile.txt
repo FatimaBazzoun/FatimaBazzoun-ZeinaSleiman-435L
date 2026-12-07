@@ -1,0 +1,30 @@
+Service: reports | Run: after | Student: Zeina Sleiman
+Workload: 10 x GET /reports/summary; sources in a second process with 300 assets, 600 incidents, 400 threats, 1,000 log rows
+Optimization (on): one shared URL opener and the five sources read at the same time (before: new opener for each call, one source after the other)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         605062 function calls (603442 primitive calls) in 3.485 seconds
+
+   Ordered by: internal time
+   List reduced from 848 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+   132/27    2.982    0.023    3.150    0.117 {method 'recv_into' of '_socket.socket' objects}
+       50    0.102    0.002    3.866    0.077 security_reports.py:108(records)
+      120    0.044    0.000    0.044    0.000 decoder.py:351(raw_decode)
+    50/29    0.030    0.001    0.044    0.002 {method 'connect' of '_socket.socket' objects}
+    59020    0.029    0.000    0.041    0.000 security_reports.py:122(<genexpr>)
+    24000    0.025    0.000    0.045    0.000 security_reports.py:92(utc_timestamp)
+   117420    0.024    0.000    0.024    0.000 {method 'get' of 'dict' objects}
+    30000    0.016    0.000    0.025    0.000 security_reports.py:128(<genexpr>)
+107220/107200    0.014    0.000    0.014    0.000 {built-in method builtins.isinstance}
+    33020    0.010    0.000    0.010    0.000 security_reports.py:88(valid_id)
+    50/49    0.007    0.000    0.038    0.001 {function socket.close at 0x000002790080FE20}
+    24000    0.007    0.000    0.007    0.000 {built-in method fromisoformat}
+  506/456    0.006    0.000    3.585    0.008 {method 'acquire' of '_thread.lock' objects}
+    24340    0.006    0.000    0.006    0.000 {method 'replace' of 'str' objects}
+    23360    0.005    0.000    0.005    0.000 {method 'items' of 'dict' objects}
+
+

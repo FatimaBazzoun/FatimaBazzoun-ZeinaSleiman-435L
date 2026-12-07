@@ -1,0 +1,29 @@
+Service: vulnerabilities | Enhancement: Database Indexing | Student: Zeina Sleiman
+Table vulnerability: 60,000 generated rows, 97% Closed. Times: median of 200 runs for each query.
+Indexes before: ix_vulnerability_asset_id, ix_vulnerability_cve_identifier
+Indexes after:  ix_vulnerability_asset_id, ix_vulnerability_cve_identifier, ix_vulnerability_severity_status, ix_vulnerability_status
+
+Search by severity and status (GET /vulnerabilities/search?severity=Critical&status=Open)
+  SQL:    SELECT * FROM vulnerability WHERE severity = 'Critical' AND status = 'Open' ORDER BY id
+  BEFORE: SCAN vulnerability
+          15.417 ms
+  AFTER:  SEARCH vulnerability USING INDEX ix_vulnerability_severity_status (severity=? AND status=?)
+          0.287 ms   (-98.1%)
+
+Search by status (GET /vulnerabilities/search?status=In Progress)
+  SQL:    SELECT * FROM vulnerability WHERE status = 'In Progress' ORDER BY id
+  BEFORE: SCAN vulnerability
+          15.825 ms
+  AFTER:  SEARCH vulnerability USING INDEX ix_vulnerability_status (status=?)
+          3.632 ms   (-77.1%)
+
+Count of open critical rows (used by the reports and analytics)
+  SQL:    SELECT count(*) FROM vulnerability WHERE severity = 'Critical' AND status = 'Open'
+  BEFORE: SCAN vulnerability
+          13.690 ms
+  AFTER:  SEARCH vulnerability USING COVERING INDEX ix_vulnerability_severity_status (severity=? AND status=?)
+          0.055 ms   (-99.6%)
+
+GET /vulnerabilities/search?severity=Critical&status=Open, 85 rows returned (median of 50 requests)
+  BEFORE: 22.3 ms
+  AFTER:  3.9 ms   (-82.6%)

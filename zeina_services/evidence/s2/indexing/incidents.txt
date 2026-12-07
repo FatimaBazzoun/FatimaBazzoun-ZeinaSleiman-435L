@@ -1,0 +1,28 @@
+Service: incidents | Enhancement: Database Indexing | Student: Zeina Sleiman
+Table incidents: 60,000 generated rows, 97% Closed. Times: median of 200 runs for each query.
+Indexes added: ix_incidents_status_severity, ix_incidents_creation_date, ix_incidents_asset_id
+
+Open critical incidents
+  SQL:    SELECT count(*) FROM incidents WHERE severity = 'Critical' AND status IN ('Open', 'Under Investigation', 'Mitigated')
+  BEFORE: SCAN incidents
+          9.480 ms
+  AFTER:  SEARCH incidents USING COVERING INDEX ix_incidents_status_severity (status=? AND severity=?)
+          0.067 ms   (-99.3%)
+
+Incidents created in the last 7 days
+  SQL:    SELECT count(*) FROM incidents WHERE creation_date >= ?
+  BEFORE: SCAN incidents
+          11.331 ms
+  AFTER:  SEARCH incidents USING COVERING INDEX ix_incidents_creation_date (creation_date>?)
+          0.058 ms   (-99.5%)
+
+Open incidents of one asset
+  SQL:    SELECT count(*) FROM incidents WHERE asset_id = ? AND status = 'Open'
+  BEFORE: SCAN incidents
+          8.197 ms
+  AFTER:  SEARCH incidents USING INDEX ix_incidents_asset_id (asset_id=?)
+          0.070 ms   (-99.2%)
+
+GET /incidents/analytics?days=7 (median of 20 requests)
+  BEFORE: 100.7 ms
+  AFTER:  59.4 ms   (-41.0%)

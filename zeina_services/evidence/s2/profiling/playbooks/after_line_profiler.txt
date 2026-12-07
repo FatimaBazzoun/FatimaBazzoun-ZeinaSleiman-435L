@@ -1,0 +1,38 @@
+Service: playbooks | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /playbooks with 300 playbooks and 1,200 response actions
+Optimization (on): the actions of all playbooks are read with one query (before: one query for each playbook)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 1.84492 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: get_playbooks at line 2587
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2587                                           @app.route("/Fatima-Bazzoun-Zeina/playbooks", methods=["GET"])
+  2588                                           @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+  2589                                           def get_playbooks():
+  2590        20         23.2      1.2      1.3      rows = db.session.execute(db.select(Playbook).order_by(Playbook.id)).scalars()
+  2591        20       1821.7     91.1     98.7      return jsonify([serialize_playbook(row) for row in rows]), 200
+
+Total time: 0.5146 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: serialize_playbook at line 2506
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2506                                           def serialize_playbook(row, *, with_history=False):
+  2507     12000         40.3      0.0      7.8      result = {"id": row.id, "name": row.name, "description": row.description, "incident_category": row.incident_category,
+  2508      6000         46.4      0.0      9.0                "severity": row.severity, "created_by": row.created_by, "created_at": serialize_user_timestamp(row.created_at),
+  2509      6000        424.4      0.1     82.5                "actions": [serialize_response_action(action) for action in row.actions]}
+  2510      6000          1.8      0.0      0.4      if with_history:
+  2511                                                   rows = db.session.execute(db.select(ActionExecutionHistory).where(ActionExecutionHistory.playbook_id == row.id)
+  2512                                                                             .order_by(ActionExecutionHistory.id)).scalars()
+  2513                                                   result["action_history"] = [{"id": h.id, "action_id": h.action_id, "playbook_id": h.playbook_id, "event": h.event,
+  2514                                                       "user_id": h.user_id, "timestamp": serialize_user_timestamp(h.timestamp), "changes": json.loads(h.changes)} for h in rows]
+  2515      6000          1.7      0.0      0.3      return result
+

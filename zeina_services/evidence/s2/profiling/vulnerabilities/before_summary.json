@@ -1,0 +1,18 @@
+{
+  "service": "vulnerabilities",
+  "label": "before",
+  "workload": "300 x GET /vulnerabilities/search?severity=..&status=.. with 60,000 rows (97% Closed)",
+  "optimization": "indexes (severity, status) and (status) on the vulnerability table (before: no such index)",
+  "wall_seconds_median_of_5": 5.3137,
+  "wall_seconds_runs": [
+    4.1233,
+    4.0259,
+    5.808,
+    5.5143,
+    5.3137
+  ],
+  "cprofile_total_seconds": 6.7342,
+  "sql_statements": 900,
+  "memory_baseline_mib": 85.58,
+  "memory_peak_mib": 86.13
+}

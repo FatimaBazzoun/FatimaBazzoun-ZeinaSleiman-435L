@@ -1,0 +1,17 @@
+{
+  "service": "users",
+  "label": "before",
+  "workload": "200 x GET /users/<username> with 20,000 users in the table",
+  "wall_seconds_median_of_5": 5.3137,
+  "wall_seconds_runs": [
+    5.4462,
+    6.4318,
+    5.3137,
+    4.3867,
+    4.5745
+  ],
+  "cprofile_total_seconds": 6.1246,
+  "sql_statements": 400,
+  "memory_baseline_mib": 86.14,
+  "memory_peak_mib": 86.54
+}

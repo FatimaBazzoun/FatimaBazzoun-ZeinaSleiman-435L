@@ -1,0 +1,506 @@
+{
+ "info": {
+  "name": "SIRMS Sprint II - Zeina Sleiman - Services 6, 7, 9",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "variable": [
+  {
+   "key": "sources",
+   "value": "http://localhost:5210/Fatima-Bazzoun-Zeina"
+  },
+  {
+   "key": "reports",
+   "value": "http://localhost:5206/Fatima-Bazzoun-Zeina"
+  },
+  {
+   "key": "vulnerabilities",
+   "value": "http://localhost:5207/Fatima-Bazzoun-Zeina"
+  },
+  {
+   "key": "playbooks",
+   "value": "http://localhost:5209/Fatima-Bazzoun-Zeina"
+  },
+  {
+   "key": "password",
+   "value": "set-the-demo-password"
+  },
+  {
+   "key": "admin_token",
+   "value": ""
+  },
+  {
+   "key": "analyst_token",
+   "value": ""
+  },
+  {
+   "key": "auditor_token",
+   "value": ""
+  },
+  {
+   "key": "user_token",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "0. Login (run first)",
+   "item": [
+    {
+     "name": "Login admin1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{sources}}/users/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"username\": \"admin1\", \"password\": \"{{password}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set(\"admin_token\", pm.response.json().access_token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Login analyst1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{sources}}/users/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"username\": \"analyst1\", \"password\": \"{{password}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set(\"analyst_token\", pm.response.json().access_token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Login auditor1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{sources}}/users/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"username\": \"auditor1\", \"password\": \"{{password}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set(\"auditor_token\", pm.response.json().access_token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Login employee1",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{sources}}/users/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"username\": \"employee1\", \"password\": \"{{password}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.collectionVariables.set(\"user_token\", pm.response.json().access_token);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Status codes - Security Reports",
+   "item": [
+    {
+     "name": "400 response: query parameter not accepted",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/summary?limit=5"
+     }
+    },
+    {
+     "name": "401 response: no token",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{reports}}/reports/summary"
+     }
+    },
+    {
+     "name": "403 response: Security Analyst is not permitted",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{analyst_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/summary"
+     }
+    },
+    {
+     "name": "404 response: report type does not exist",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/unknown"
+     }
+    },
+    {
+     "name": "500 response: unexpected error, no internal detail in the body",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "X-Simulate-Fault",
+        "value": "internal"
+       }
+      ],
+      "url": "{{reports}}/reports/summary"
+     }
+    },
+    {
+     "name": "503 response: run 'docker compose stop sources' first, then start it again",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/summary"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Status codes - Vulnerability Management",
+   "item": [
+    {
+     "name": "400 response: CVSS score out of range",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{vulnerabilities}}/vulnerabilities",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"title\":\"Weak TLS\",\"description\":\"Old ciphers\",\"cve_identifier\":\"CVE-2026-12345\",\"cvss_score\":11,\"severity\":\"High\",\"asset_id\":1,\"discovery_source\":\"Scan\"}"
+      }
+     }
+    },
+    {
+     "name": "401 response: no token",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{vulnerabilities}}/vulnerabilities"
+     }
+    },
+    {
+     "name": "403 response: Security Analyst cannot create",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{analyst_token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{vulnerabilities}}/vulnerabilities",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"title\":\"Weak TLS\",\"description\":\"Old ciphers\",\"cve_identifier\":\"CVE-2026-12345\",\"cvss_score\":7.5,\"severity\":\"High\",\"asset_id\":1,\"discovery_source\":\"Scan\"}"
+      }
+     }
+    },
+    {
+     "name": "404 response: vulnerability does not exist",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{vulnerabilities}}/vulnerabilities/9999"
+     }
+    },
+    {
+     "name": "500 response: unexpected error, no internal detail in the body",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "X-Simulate-Fault",
+        "value": "internal"
+       }
+      ],
+      "url": "{{vulnerabilities}}/vulnerabilities"
+     }
+    },
+    {
+     "name": "503 response: database unavailable, Retry-After header",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "X-Simulate-Fault",
+        "value": "unavailable"
+       }
+      ],
+      "url": "{{vulnerabilities}}/vulnerabilities"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Status codes - Security Playbooks",
+   "item": [
+    {
+     "name": "400 response: required fields missing",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{playbooks}}/playbooks",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"name\":\"Only a name\"}"
+      }
+     }
+    },
+    {
+     "name": "401 response: no token",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{playbooks}}/playbooks"
+     }
+    },
+    {
+     "name": "403 response: Auditor cannot create",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{auditor_token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{playbooks}}/playbooks",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"name\":\"Phishing response\",\"description\":\"Steps\",\"incident_category\":\"Phishing\",\"severity\":\"High\"}"
+      }
+     }
+    },
+    {
+     "name": "404 response: playbook does not exist",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{playbooks}}/playbooks/9999"
+     }
+    },
+    {
+     "name": "500 response: unexpected error, no internal detail in the body",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "X-Simulate-Fault",
+        "value": "internal"
+       }
+      ],
+      "url": "{{playbooks}}/playbooks"
+     }
+    },
+    {
+     "name": "503 response: database unavailable, Retry-After header",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       },
+       {
+        "key": "X-Simulate-Fault",
+        "value": "unavailable"
+       }
+      ],
+      "url": "{{playbooks}}/playbooks"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Enhancement - Security Reports",
+   "item": [
+    {
+     "name": "analytics for all records (200)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{auditor_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/analytics"
+     }
+    },
+    {
+     "name": "analytics for the last 7 days, top 2 assets (200)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/analytics?days=7&top=2"
+     }
+    },
+    {
+     "name": "invalid parameter days=0 (400)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{admin_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/analytics?days=0"
+     }
+    },
+    {
+     "name": "Security Analyst is not permitted (403)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{analyst_token}}"
+       }
+      ],
+      "url": "{{reports}}/reports/analytics"
+     }
+    }
+   ]
+  }
+ ]
+}

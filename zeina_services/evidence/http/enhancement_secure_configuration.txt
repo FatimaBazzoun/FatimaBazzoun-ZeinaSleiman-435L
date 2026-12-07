@@ -1,0 +1,75 @@
+Enhancement - Secure Configuration Management - Services 1, 2, 3 (Zeina Sleiman)
+
+### 1. No key or password assignment in the source files
+$ grep -rnE "(SECRET_KEY|PASSWORD|TOKEN)[A-Z_]*\s*=\s*['\"][^'\"]{8,}" app config.py run.py sprint2/*/Dockerfile docker-compose.yml
+(no match)
+
+### 2. The .env file is ignored by Git; only .env.example is committed
+$ git check-ignore -v .env
+zeina_services/.gitignore:6:.env	.env
+$ sed -E 's/(KEY[A-Z_]*=).+/\1<hidden>/' .env
+SIRMS_ENV=production
+SIRMS_SECRET_KEY=<hidden>
+SIRMS_SECRET_KEY_PREVIOUS=
+SIRMS_FAULT_INJECTION=1
+
+### 3. Safe configuration report printed by the running service (no secret value)
+$ docker compose exec -T users python -c "import config; print(config.safe_summary(config.load_config()))"
+{'environment': 'production', 'services': ['users'], 'secret_key': 'set (64 chars, environment)', 'previous_secret_key': 'not set', 'database': 'sqlite', 'dependencies': [], 'fault_injection': True}
+
+### 4. Unsafe configuration is refused at start-up
+$ docker run --rm  sirms-zeina-users:sprint2
+Configuration error: SIRMS_SECRET_KEY is not set. The service does not start in production without a signing key.
+[exit code: 1]
+$ docker run --rm -e SIRMS_SECRET_KEY=tooshort sirms-zeina-users:sprint2
+Configuration error: SIRMS_SECRET_KEY must have at least 32 characters.
+[exit code: 1]
+$ docker run --rm -e SIRMS_SECRET_KEY=0123456789012345678901234567890123456789 -e SIRMS_ENV=staging sirms-zeina-users:sprint2
+Configuration error: SIRMS_ENV must be development, testing or production; got 'staging'
+[exit code: 1]
+
+### 5. Credential replacement procedure (signing key rotation)
+
+### before rotation: token signed with the old key
+$ curl -o /dev/null http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> 
+
+[HTTP 200]
+
+$ bash sprint2/rotate_key.sh start
+Rotation started: new key written (64 chars), old key kept as SIRMS_SECRET_KEY_PREVIOUS.
+ Container sirms-zeina-users-1  Recreated
+ Container sirms-zeina-assets-1  Recreated
+ Container sirms-zeina-incidents-1  Recreated
+ Container sirms-zeina-users-1  Started
+ Container sirms-zeina-assets-1  Started
+ Container sirms-zeina-incidents-1  Started
+
+### grace period: the OLD token is still accepted
+$ curl -o /dev/null http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> 
+
+[HTTP 200]
+
+### a NEW token (signed with the new key) is accepted
+$ curl -o /dev/null http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> 
+
+[HTTP 200]
+
+$ bash sprint2/rotate_key.sh finish
+Rotation finished: SIRMS_SECRET_KEY_PREVIOUS cleared.
+ Container sirms-zeina-users-1  Recreated
+ Container sirms-zeina-assets-1  Recreated
+ Container sirms-zeina-incidents-1  Recreated
+ Container sirms-zeina-users-1  Started
+ Container sirms-zeina-assets-1  Started
+ Container sirms-zeina-incidents-1  Started
+
+### after rotation: the OLD token is rejected
+$ curl http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> 
+{"message":"Invalid authentication token.","status":"error"}
+
+[HTTP 401]
+
+### after rotation: the NEW token is accepted
+$ curl -o /dev/null http://127.0.0.1:5202/assets -H Authorization:\ Bearer\ <token> 
+
+[HTTP 200]

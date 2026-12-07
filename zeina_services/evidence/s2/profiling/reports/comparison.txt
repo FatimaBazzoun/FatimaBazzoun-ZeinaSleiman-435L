@@ -1,0 +1,9 @@
+Service: reports | Student: Zeina Sleiman
+Workload: 10 x GET /reports/summary; sources in a second process with 300 assets, 600 incidents, 400 threats, 1,000 log rows
+Optimization: one shared URL opener and the five sources read at the same time (before: new opener for each call, one source after the other)
+
+Measurement                             Before       After      Change
+Wall time, median of 5 runs (s)          4.116      2.1004      -49.0%
+cProfile total time (s)                 4.0915      3.4847      -14.8%
+SQL statements per workload                 20          20       +0.0%
+Peak process memory (MiB)               167.46       86.98      -48.1%

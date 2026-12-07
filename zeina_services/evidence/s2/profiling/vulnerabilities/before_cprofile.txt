@@ -1,0 +1,30 @@
+Service: vulnerabilities | Run: before | Student: Zeina Sleiman
+Workload: 300 x GET /vulnerabilities/search?severity=..&status=.. with 60,000 rows (97% Closed)
+Optimization (off): indexes (severity, status) and (status) on the vulnerability table (before: no such index)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         2816102 function calls (2809502 primitive calls) in 6.734 seconds
+
+   Ordered by: internal time
+   List reduced from 673 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      900    4.013    0.004    4.013    0.004 {method 'fetchall' of 'sqlite3.Cursor' objects}
+      900    0.179    0.000    0.179    0.000 {method 'execute' of 'sqlite3.Cursor' objects}
+    42700    0.158    0.000    0.472    0.000 app.py:2139(serialize_vulnerability)
+   472100    0.131    0.000    0.131    0.000 attributes.py:558(__get__)
+      300    0.129    0.000    0.129    0.000 encoder.py:207(iterencode)
+    43300    0.119    0.000    0.334    0.000 loading.py:1077(_instance)
+    85400    0.086    0.000    0.184    0.000 app.py:544(serialize_user_timestamp)
+    43300    0.081    0.000    0.081    0.000 loading.py:1355(_populate_full)
+     3600    0.080    0.000    0.190    0.000 api_jws.py:326(_decode_base64url_segment)
+      300    0.068    0.000    5.431    0.018 app.py:2219(search_vulnerabilities)
+   528000    0.066    0.000    0.066    0.000 api_jws.py:341(<genexpr>)
+    42700    0.064    0.000    0.064    0.000 {method 'isoformat' of 'datetime.datetime' objects}
+    43300    0.052    0.000    0.102    0.000 instrumentation.py:493(new_instance)
+     1800    0.045    0.000    4.401    0.002 loading.py:216(chunks)
+      900    0.036    0.000    0.053    0.000 cache_key.py:209(_generate_cache_key)
+
+

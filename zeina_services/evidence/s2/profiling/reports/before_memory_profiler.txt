@@ -1,0 +1,21 @@
+Service: reports | Run: before | Student: Zeina Sleiman
+Workload: 10 x GET /reports/summary; sources in a second process with 300 assets, 600 incidents, 400 threats, 1,000 log rows
+Optimization (off): one shared URL opener and the five sources read at the same time (before: new opener for each call, one source after the other)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: memory_profiler
+Process memory before workload: 147.57 MiB
+Peak process memory during workload: 167.46 MiB
+Increase: 19.90 MiB
+
+Line-by-line memory of one request (/reports/summary):
+Filename: C:\Desktop\435L\Sprint2\app.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+  2728  167.469 MiB  167.469 MiB           1   @app.route("/Fatima-Bazzoun-Zeina/reports/summary", methods=["GET"])
+  2729                                         @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+  2730                                         def security_summary_report():
+  2731  169.207 MiB    1.738 MiB           1       return generate_security_report("summary")
+
+

@@ -1,0 +1,49 @@
+$ find target -maxdepth 2   (generated files)
+target
+target/compiled
+target/compiled/app.__init__.pyc
+target/compiled/app.auth.pyc
+target/compiled/app.errors.pyc
+target/compiled/app.extensions.pyc
+target/compiled/app.health.pyc
+target/compiled/app.models.__init__.pyc
+target/compiled/app.models.asset.pyc
+target/compiled/app.models.incident.pyc
+target/compiled/app.models.log.pyc
+target/compiled/app.models.notification.pyc
+target/compiled/app.models.user.pyc
+target/compiled/app.services.__init__.pyc
+target/compiled/app.services.users.pyc
+target/compiled/app.validators.pyc
+target/compiled/config.pyc
+target/compiled/run.pyc
+target/htmlcov
+target/reports
+target/reports/junit.xml
+target/sirms-users-service-2.0.0.zip
+
+$ unzip -l target/*.zip
+Archive:  target/sirms-users-service-2.0.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+     3418  2026-12-06 17:50   app/__init__.py
+     5384  2026-12-06 17:51   app/auth.py
+     2892  2026-12-06 17:50   app/errors.py
+      116  2026-10-20 20:09   app/extensions.py
+     2872  2026-12-06 17:50   app/health.py
+      755  2026-10-20 20:09   app/models/__init__.py
+     2155  2026-10-20 20:09   app/models/asset.py
+     4443  2026-10-20 20:09   app/models/incident.py
+     1578  2026-10-20 20:09   app/models/log.py
+     1592  2026-10-20 20:09   app/models/notification.py
+     3368  2026-12-06 17:59   app/models/user.py
+       49  2026-10-20 20:09   app/services/__init__.py
+    12692  2026-10-20 20:09   app/services/users.py
+     4223  2026-10-20 20:09   app/validators.py
+     5099  2026-12-06 17:50   config.py
+      975  2026-12-06 17:51   run.py
+       81  2026-12-06 17:51   requirements.txt
+      378  2026-12-06 17:51   .env.example
+      986  2026-12-06 18:05   Dockerfile
+---------                     -------
+    53056                     19 files

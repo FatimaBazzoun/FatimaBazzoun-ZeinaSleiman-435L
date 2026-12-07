@@ -1,0 +1,61 @@
+== 2. Start the three containers with Docker Compose ==
+
+$ docker compose config --services
+users
+assets
+incidents
+[exit code: 0]
+
+$ docker compose up -d
+ Network sirms-zeina_sirms-net  Creating
+ Network sirms-zeina_sirms-net  Created
+ Volume sirms-zeina_sirms-data  Creating
+ Volume sirms-zeina_sirms-data  Created
+ Container sirms-zeina-users-1  Creating
+ Container sirms-zeina-users-1  Created
+ Container sirms-zeina-assets-1  Creating
+ Container sirms-zeina-assets-1  Created
+ Container sirms-zeina-incidents-1  Creating
+ Container sirms-zeina-incidents-1  Created
+ Container sirms-zeina-users-1  Starting
+ Container sirms-zeina-users-1  Started
+ Container sirms-zeina-users-1  Waiting
+ Container sirms-zeina-users-1  Healthy
+ Container sirms-zeina-assets-1  Starting
+ Container sirms-zeina-assets-1  Started
+ Container sirms-zeina-assets-1  Waiting
+ Container sirms-zeina-users-1  Waiting
+ Container sirms-zeina-users-1  Healthy
+ Container sirms-zeina-assets-1  Healthy
+ Container sirms-zeina-incidents-1  Starting
+ Container sirms-zeina-incidents-1  Started
+[exit code: 0]
+
+$ docker compose ps
+NAME                      IMAGE                           COMMAND           SERVICE     CREATED          STATUS                           PORTS
+sirms-zeina-assets-1      sirms-zeina-assets:sprint2      "python run.py"   assets      13 seconds ago   Up 7 seconds (healthy)           0.0.0.0:5202->5002/tcp, [::]:5202->5002/tcp
+sirms-zeina-incidents-1   sirms-zeina-incidents:sprint2   "python run.py"   incidents   13 seconds ago   Up 1 second (health: starting)   0.0.0.0:5203->5003/tcp, [::]:5203->5003/tcp
+sirms-zeina-users-1       sirms-zeina-users:sprint2       "python run.py"   users       13 seconds ago   Up 12 seconds (healthy)          0.0.0.0:5201->5001/tcp, [::]:5201->5001/tcp
+[exit code: 0]
+
+$ docker ps --filter name=sirms-zeina --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+NAMES                     STATUS                           PORTS
+sirms-zeina-incidents-1   Up 1 second (health: starting)   0.0.0.0:5203->5003/tcp, [::]:5203->5003/tcp
+sirms-zeina-assets-1      Up 7 seconds (healthy)           0.0.0.0:5202->5002/tcp, [::]:5202->5002/tcp
+sirms-zeina-users-1       Up 13 seconds (healthy)          0.0.0.0:5201->5001/tcp, [::]:5201->5001/tcp
+[exit code: 0]
+
+== First run only: load the demonstration data into the volume ==
+
+$ docker compose exec -T users python database/seed.py
+Database created at: sqlite:////data/sirms.db
+Seeded 7 users, 10 assets, 6 incidents.
+All passwords: Passw0rd!
+  admin        (id 1) -> Security Administrator
+  analyst1     (id 2) -> Security Analyst
+  auditor1     (id 3) -> Auditor
+  user1        (id 4) -> Regular User
+  suspended1   (id 5) -> Regular User
+  analyst2     (id 6) -> Security Analyst
+  user2        (id 7) -> Regular User
+[exit code: 0]

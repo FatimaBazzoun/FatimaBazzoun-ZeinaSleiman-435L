@@ -1,0 +1,9 @@
+Service: playbooks | Student: Zeina Sleiman
+Workload: 20 x GET /playbooks with 300 playbooks and 1,200 response actions
+Optimization: the actions of all playbooks are read with one query (before: one query for each playbook)
+
+Measurement                             Before       After      Change
+Wall time, median of 5 runs (s)         3.3732      0.5118      -84.8%
+cProfile total time (s)                 5.1148        0.89      -82.6%
+SQL statements per workload               6060          80      -98.7%
+Peak process memory (MiB)                85.38       86.72       +1.6%

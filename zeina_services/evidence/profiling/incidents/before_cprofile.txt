@@ -1,0 +1,29 @@
+Service: incidents | Run: before | Student: Zeina Sleiman
+Workload: 20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         9401476 function calls (9261356 primitive calls) in 9.861 seconds
+
+   Ordered by: internal time
+   List reduced from 639 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    20020    1.619    0.000    1.619    0.000 {method 'execute' of 'sqlite3.Cursor' objects}
+    20020    0.309    0.000    0.638    0.000 cache_key.py:209(_generate_cache_key)
+    19980    0.294    0.000    7.417    0.000 strategies.py:1040(_emit_lazyload)
+   120000    0.257    0.000    8.277    0.000 strategies.py:906(_load_for_state)
+   800060    0.255    0.000    8.983    0.000 attributes.py:558(__get__)
+    20020    0.221    0.000    0.559    0.000 loading.py:821(_instance_processor)
+    40000    0.209    0.000    9.243    0.000 incident.py:49(to_dict)
+    20020    0.205    0.000    1.025    0.000 loading.py:82(instances)
+    20020    0.202    0.000    0.202    0.000 {method 'fetchall' of 'sqlite3.Cursor' objects}
+    60060    0.191    0.000    0.237    0.000 langhelpers.py:1452(__get__)
+    60000    0.188    0.000    0.487    0.000 loading.py:1077(_instance)
+    20020    0.165    0.000    2.261    0.000 base.py:1872(_exec_single_context)
+    20020    0.160    0.000    0.296    0.000 default.py:1564(_init_compiled)
+    20000    0.155    0.000    6.937    0.000 loading.py:537(_load_on_pk_identity)
+    20020    0.133    0.000    3.774    0.000 base.py:1664(_execute_clauseelement)
+
+

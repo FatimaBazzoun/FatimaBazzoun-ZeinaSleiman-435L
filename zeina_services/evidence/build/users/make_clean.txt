@@ -1,0 +1,21 @@
+$ cd zeina_services/sprint2/users && make clean
+python -c "import sys; from pybuilder.cli import main; sys.exit(main())" clean
+PyBuilder version 0.13.25
+Build started at 2026-12-06 18:05:43
+------------------------------------------------------------
+[INFO]  Building sirms-users-service version 2.0.0
+[INFO]  Executing build in c:\desktop\435l\sprint2\zeina_services\sprint2\users
+[INFO]  Going to execute task clean
+[INFO]  Removing target directory c:\desktop\435l\sprint2\zeina_services\sprint2\users\desktop\435l\sprint2\zeina_services\sprint2\users\target
+------------------------------------------------------------
+BUILD SUCCESSFUL
+------------------------------------------------------------
+Build Summary
+             Project: sirms-users-service
+             Version: 2.0.0
+      Base directory: c:\desktop\435l\sprint2\zeina_services\sprint2\users
+        Environments: 
+               Tasks: clean [0 ms]
+Build finished at 2026-12-06 18:05:45
+Build took 1 seconds (1890 ms)
+[exit code: 0]

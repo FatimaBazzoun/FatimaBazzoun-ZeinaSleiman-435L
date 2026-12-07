@@ -1,0 +1,14 @@
+$ make nosuchtarget
+make: *** No rule to make target 'nosuchtarget'.  Stop.
+[exit code: 2]
+
+$ pyb nosuchtask
+PyBuilder version 0.13.25
+Build started at 2026-12-06 18:07:17
+------------------------------------------------------------
+------------------------------------------------------------
+BUILD FAILED - No such task nosuchtask (lib\site-packages\pybuilder\execution.py:400)
+------------------------------------------------------------
+Build finished at 2026-12-06 18:07:20
+Build took 2 seconds (2471 ms)
+[exit code: 1]

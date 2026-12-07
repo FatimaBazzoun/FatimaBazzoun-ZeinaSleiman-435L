@@ -1,0 +1,32 @@
+$ cd zeina_services/sprint2/incidents && make test
+python -c "import sys; from pybuilder.cli import main; sys.exit(main())" test
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Desktop\435L\Sprint2\zeina_services
+configfile: pytest.ini
+plugins: cov-7.1.0
+collected 39 items
+
+tests\test_incidents.py .......................................          [100%]
+
+- generated xml file: C:\Desktop\435L\Sprint2\zeina_services\sprint2\incidents\target\reports\junit.xml -
+============================= 39 passed in 4.84s ==============================
+PyBuilder version 0.13.25
+Build started at 2026-12-06 18:06:50
+------------------------------------------------------------
+[INFO]  Building sirms-incidents-service version 2.0.0
+[INFO]  Executing build in c:\desktop\435l\sprint2\zeina_services\sprint2\incidents
+[INFO]  Going to execute task test
+[INFO]  Test report written to target/reports/junit.xml
+------------------------------------------------------------
+BUILD SUCCESSFUL
+------------------------------------------------------------
+Build Summary
+             Project: sirms-incidents-service
+             Version: 2.0.0
+      Base directory: c:\desktop\435l\sprint2\zeina_services\sprint2\incidents
+        Environments: 
+               Tasks: test [7267 ms]
+Build finished at 2026-12-06 18:06:59
+Build took 9 seconds (9570 ms)
+[exit code: 0]

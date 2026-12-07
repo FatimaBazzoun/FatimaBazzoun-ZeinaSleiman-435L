@@ -1,0 +1,876 @@
+{
+  "info": {
+    "name": "SIRMS Sprint II - Zeina Sleiman - Services 1-3",
+    "description": "Start the stack with docker compose, seed it, then run folder 0 first. Folders 1-3 need SIRMS_FAULT_INJECTION=1 for the 500 and 503 requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "users_url",
+      "value": "http://localhost:5201"
+    },
+    {
+      "key": "assets_url",
+      "value": "http://localhost:5202"
+    },
+    {
+      "key": "incidents_url",
+      "value": "http://localhost:5203"
+    },
+    {
+      "key": "demo_password",
+      "value": "Passw0rd!"
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "user_token",
+      "value": ""
+    },
+    {
+      "key": "analyst_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Setup (run first)",
+      "item": [
+        {
+          "name": "Setup - login as admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/login",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"{{demo_password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('admin_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - login as user1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/login",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"user1\",\n  \"password\": \"{{demo_password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('user_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - login as analyst1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/login",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"analyst1\",\n  \"password\": \"{{demo_password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('analyst_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Users - status codes",
+      "item": [
+        {
+          "name": "400 - login without password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/login",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\"\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - malformed JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/register",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"full_name\": "
+            }
+          }
+        },
+        {
+          "name": "401 - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{users_url}}/users",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "401 - wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/login",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Wrong1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "403 - Regular User lists all users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - user does not exist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users/nobody",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users",
+                "nobody"
+              ]
+            }
+          }
+        },
+        {
+          "name": "500 - unexpected error (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "internal"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "503 - database unavailable (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "unavailable"
+              }
+            ],
+            "url": {
+              "raw": "{{users_url}}/users",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Assets - status codes",
+      "item": [
+        {
+          "name": "400 - invalid IP address",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"X\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"999.1.1.1\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"Low\"\n}"
+            }
+          }
+        },
+        {
+          "name": "401 - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            }
+          }
+        },
+        {
+          "name": "403 - Analyst creates an asset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analyst_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"X\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"10.1.1.1\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"Low\"\n}"
+            }
+          }
+        },
+        {
+          "name": "404 - asset does not exist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets/9999",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets",
+                "9999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "500 - unexpected error (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "internal"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            }
+          }
+        },
+        {
+          "name": "503 - database unavailable (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "unavailable"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Incidents - status codes",
+      "item": [
+        {
+          "name": "400 - invalid severity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lost badge\",\n  \"description\": \"Access badge lost.\",\n  \"category\": \"Other\",\n  \"severity\": \"Urgent\",\n  \"affected_asset\": 5\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - lifecycle step skipped",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/1/status",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Closed\"\n}"
+            }
+          }
+        },
+        {
+          "name": "401 - no token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{incidents_url}}/incidents",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            }
+          }
+        },
+        {
+          "name": "403 - Regular User lists all incidents",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            }
+          }
+        },
+        {
+          "name": "404 - incident does not exist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/9999",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "9999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "500 - unexpected error (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "internal"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            }
+          }
+        },
+        {
+          "name": "503 - database unavailable (fault injection)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              },
+              {
+                "key": "X-Simulate-Fault",
+                "value": "unavailable"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Enhancement - Health and Readiness",
+      "item": [
+        {
+          "name": "users - /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{users_url}}/health",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "users - /ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{users_url}}/ready",
+              "host": [
+                "{{users_url}}"
+              ],
+              "path": [
+                "ready"
+              ]
+            }
+          }
+        },
+        {
+          "name": "assets - /ready",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{assets_url}}/ready",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "ready"
+              ]
+            }
+          }
+        },
+        {
+          "name": "incidents - /ready (200 healthy; 503 after 'docker compose stop users')",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{incidents_url}}/ready",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "ready"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Enhancement - Security Data Analytics",
+      "item": [
+        {
+          "name": "200 - analytics (Analyst)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{analyst_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/analytics",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "analytics"
+              ]
+            }
+          }
+        },
+        {
+          "name": "200 - last 7 days, top 2 assets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/analytics?days=7&top=2",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7"
+                },
+                {
+                  "key": "top",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "400 - days out of range",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/analytics?days=0",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "analytics"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "403 - Regular User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{incidents_url}}/incidents/analytics",
+              "host": [
+                "{{incidents_url}}"
+              ],
+              "path": [
+                "incidents",
+                "analytics"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Enhancement - Secure Configuration (key rotation)",
+      "item": [
+        {
+          "name": "Token check - 200 before and during rotation, 401 after 'rotate_key.sh finish'",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{assets_url}}/assets",
+              "host": [
+                "{{assets_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

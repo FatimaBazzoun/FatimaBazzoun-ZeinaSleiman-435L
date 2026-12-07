@@ -1,0 +1,18 @@
+{
+  "service": "playbooks",
+  "label": "after",
+  "workload": "20 x GET /playbooks with 300 playbooks and 1,200 response actions",
+  "optimization": "the actions of all playbooks are read with one query (before: one query for each playbook)",
+  "wall_seconds_median_of_5": 0.5118,
+  "wall_seconds_runs": [
+    0.5118,
+    0.5221,
+    0.5761,
+    0.4571,
+    0.4103
+  ],
+  "cprofile_total_seconds": 0.89,
+  "sql_statements": 80,
+  "memory_baseline_mib": 85.66,
+  "memory_peak_mib": 86.72
+}

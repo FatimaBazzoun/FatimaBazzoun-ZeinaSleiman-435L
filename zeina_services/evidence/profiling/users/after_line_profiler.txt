@@ -1,0 +1,51 @@
+Service: users | Run: after | Student: Zeina Sleiman
+Workload: 200 x GET /users/<username> with 20,000 users in the table (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 0.673438 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\services\users.py
+Function: get_user_by_username at line 142
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   142                                           @users_bp.get("/<string:username>")
+   143                                           @require_roles(ADMIN, AUDITOR, USER, service=SERVICE)
+   144                                           def get_user_by_username(username):
+   145                                               """Zeina Sleiman - GET /users/<username> - retrieve one user"""
+   146       200        609.7      3.0     90.5      user = User.query.filter(db.func.lower(User.username) == username.lower()).first()
+   147       200          0.2      0.0      0.0      if user is None:
+   148                                                   raise APIError("User not found", 404, {"username": username})
+   149                                           
+   150                                               # Regular users may only look at their own account
+   151       200          5.2      0.0      0.8      if g.user.role == USER and g.user.user_id != user.user_id:
+   152                                                   audit("UNAUTHORIZED_ACCESS",
+   153                                                         f"User '{g.user.username}' tried to view account '{username}'",
+   154                                                         SERVICE, "Warning", g.user.user_id)
+   155                                                   raise APIError("User does not have permission to perform this operation", 403)
+   156                                           
+   157       200         58.4      0.3      8.7      return jsonify({"status": "success", "user": user.to_dict()}), 200
+
+Total time: 0.0119973 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\models\user.py
+Function: User.to_dict at line 53
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    53                                               def to_dict(self) -> dict:
+    54                                                   """Public representation - the password hash is never returned."""
+    55       200          0.4      0.0      3.7          return {
+    56       200          1.3      0.0     10.7              "user_id": self.user_id,
+    57       200          0.9      0.0      7.2              "full_name": self.full_name,
+    58       200          0.9      0.0      7.1              "username": self.username,
+    59       200          0.8      0.0      6.9              "email": self.email,
+    60       200          1.7      0.0     14.3              "department": self.department,
+    61       200          0.8      0.0      6.3              "role": self.role,
+    62       200          1.0      0.0      7.9              "account_status": self.account_status,
+    63       200          3.2      0.0     27.1              "created_date": self.created_date.isoformat() if self.created_date else None,
+    64       200          1.1      0.0      8.8              "last_login_date": self.last_login_date.isoformat() if self.last_login_date else None,
+    65                                                   }
+

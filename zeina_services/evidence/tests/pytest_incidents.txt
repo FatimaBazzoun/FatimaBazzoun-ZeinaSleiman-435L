@@ -1,0 +1,51 @@
+$ python -m pytest tests/test_incidents.py -v
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Desktop\435L\Sprint2\zeina_services\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: c:\Desktop\435L\Sprint2\zeina_services
+configfile: pytest.ini
+plugins: cov-7.1.0
+collecting ... collected 39 items
+
+tests/test_incidents.py::test_status_transitions_form_one_forward_chain PASSED [  2%]
+tests/test_incidents.py::test_create_incident_as_regular_user PASSED     [  5%]
+tests/test_incidents.py::test_admin_can_name_reporter_and_critical_is_logged_as_critical PASSED [  7%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change0-400] PASSED [ 10%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change1-400] PASSED [ 12%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change2-400] PASSED [ 15%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change3-400] PASSED [ 17%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change4-404] PASSED [ 20%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change5-400] PASSED [ 23%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change6-400] PASSED [ 25%]
+tests/test_incidents.py::test_create_incident_rejects_invalid_input[change7-400] PASSED [ 28%]
+tests/test_incidents.py::test_create_incident_role_rules PASSED          [ 30%]
+tests/test_incidents.py::test_list_incidents_role_rules_and_query_count PASSED [ 33%]
+tests/test_incidents.py::test_get_incident_ownership_rules PASSED        [ 35%]
+tests/test_incidents.py::test_assign_creates_notification_and_audit_log PASSED [ 38%]
+tests/test_incidents.py::test_assign_rejects_invalid_analyst[body0-400] PASSED [ 41%]
+tests/test_incidents.py::test_assign_rejects_invalid_analyst[body1-404] PASSED [ 43%]
+tests/test_incidents.py::test_assign_rejects_invalid_analyst[body2-400] PASSED [ 46%]
+tests/test_incidents.py::test_assign_rejects_invalid_analyst[body3-400] PASSED [ 48%]
+tests/test_incidents.py::test_assign_rejects_invalid_analyst[body4-400] PASSED [ 51%]
+tests/test_incidents.py::test_assign_rules_for_role_inactive_analyst_and_closed_incident PASSED [ 53%]
+tests/test_incidents.py::test_full_lifecycle_sets_resolution_date_and_then_locks PASSED [ 56%]
+tests/test_incidents.py::test_skipping_or_repeating_a_step_is_rejected[Mitigated] PASSED [ 58%]
+tests/test_incidents.py::test_skipping_or_repeating_a_step_is_rejected[Resolved] PASSED [ 61%]
+tests/test_incidents.py::test_skipping_or_repeating_a_step_is_rejected[Closed] PASSED [ 64%]
+tests/test_incidents.py::test_skipping_or_repeating_a_step_is_rejected[Open] PASSED [ 66%]
+tests/test_incidents.py::test_status_update_errors PASSED                [ 69%]
+tests/test_incidents.py::test_add_note_and_read_it_back_in_order PASSED  [ 71%]
+tests/test_incidents.py::test_add_note_errors PASSED                     [ 74%]
+tests/test_incidents.py::test_analytics_aggregates_all_incidents PASSED  [ 76%]
+tests/test_incidents.py::test_analytics_window_and_top_parameters PASSED [ 79%]
+tests/test_incidents.py::test_analytics_with_no_incidents_returns_zeroes PASSED [ 82%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[days=0] PASSED [ 84%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[days=3651] PASSED [ 87%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[days=abc] PASSED [ 89%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[top=0] PASSED [ 92%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[top=51] PASSED [ 94%]
+tests/test_incidents.py::test_analytics_rejects_invalid_parameters[group=team] PASSED [ 97%]
+tests/test_incidents.py::test_analytics_access_control PASSED            [100%]
+
+============================= 39 passed in 3.86s ==============================
+[exit code: 0]

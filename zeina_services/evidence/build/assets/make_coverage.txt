@@ -1,0 +1,48 @@
+$ cd zeina_services/sprint2/assets && make coverage
+python -c "import sys; from pybuilder.cli import main; sys.exit(main())" coverage
+...................................                                      [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.14.2-final-0 _______________
+
+Name                         Stmts   Miss Branch BrPart  Cover   Missing
+------------------------------------------------------------------------
+app\__init__.py                 50      1     12      2    95%   40->42, 95
+app\auth.py                     61     10     14      4    81%   82, 86-92, 102, 104
+app\errors.py                   43      3      6      2    90%   39, 56, 77
+app\extensions.py                2      0      0      0   100%
+app\health.py                   43      2      4      0    96%   39-40
+app\models\__init__.py           6      0      0      0   100%
+app\models\asset.py             23      0      2      0   100%
+app\models\incident.py          39      5      2      0    83%   50-69, 86
+app\models\log.py               15      1      0      0    93%   32
+app\models\notification.py      16      1      0      0    94%   28
+app\models\user.py              31      3      0      0    90%   44, 49, 55
+app\services\__init__.py         0      0      0      0   100%
+app\services\assets.py         121      0     50      0   100%
+app\services\incidents.py      138    105     36      0    19%   32-35, 45-80, 93-97, 111-148, 169-174, 184-195, 205-236, 249-280, 292-313
+app\services\users.py          137    111     58      0    13%   41-80, 91-119, 133-134, 146-157, 167-233, 244-261
+app\validators.py               85     28     46      7    61%   28, 31, 33, 43->45, 57, 67, 69, 78-81, 85-88, 92-106
+config.py                       55     22     24      7    53%   33-44, 51, 59-62, 71, 75->82, 77, 83, 87, 108
+------------------------------------------------------------------------
+TOTAL                          865    292    254     22    61%
+Coverage HTML written to dir C:\Desktop\435L\Sprint2\zeina_services\sprint2\assets\target\htmlcov
+35 passed in 4.14s
+PyBuilder version 0.13.25
+Build started at 2026-12-06 18:06:27
+------------------------------------------------------------
+[INFO]  Building sirms-assets-service version 2.0.0
+[INFO]  Executing build in c:\desktop\435l\sprint2\zeina_services\sprint2\assets
+[INFO]  Going to execute task coverage
+[INFO]  HTML coverage report written to target/htmlcov/index.html
+------------------------------------------------------------
+BUILD SUCCESSFUL
+------------------------------------------------------------
+Build Summary
+             Project: sirms-assets-service
+             Version: 2.0.0
+      Base directory: c:\desktop\435l\sprint2\zeina_services\sprint2\assets
+        Environments: 
+               Tasks: coverage [6656 ms]
+Build finished at 2026-12-06 18:06:35
+Build took 8 seconds (8510 ms)
+[exit code: 0]

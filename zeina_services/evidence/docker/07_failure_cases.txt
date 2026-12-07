@@ -1,0 +1,17 @@
+== 7. Failure cases: the signing key is required and is not in the image ==
+
+$ env -u SIRMS_SECRET_KEY docker compose --env-file /dev/null config --quiet
+error while interpolating x-common.environment.SIRMS_SECRET_KEY: required variable SIRMS_SECRET_KEY is missing a value: Set SIRMS_SECRET_KEY in the .env file
+[exit code: 1]
+
+$ docker run --rm sirms-zeina-users:sprint2
+Configuration error: SIRMS_SECRET_KEY is not set. The service does not start in production without a signing key.
+[exit code: 1]
+
+$ docker run --rm -e SIRMS_SECRET_KEY=tooshort sirms-zeina-users:sprint2
+Configuration error: SIRMS_SECRET_KEY must have at least 32 characters.
+[exit code: 1]
+
+$ docker compose exec -T users python -c "import config; print(config.safe_summary(config.load_config()))"
+{'environment': 'production', 'services': ['users'], 'secret_key': 'set (64 chars, environment)', 'previous_secret_key': 'not set', 'database': 'sqlite', 'dependencies': [], 'fault_injection': True}
+[exit code: 0]

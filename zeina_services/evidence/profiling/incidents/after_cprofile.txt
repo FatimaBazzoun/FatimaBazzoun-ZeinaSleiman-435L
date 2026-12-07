@@ -1,0 +1,29 @@
+Service: incidents | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         2337776 function calls (2113096 primitive calls) in 4.830 seconds
+
+   Ordered by: internal time
+   List reduced from 675 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       40    0.732    0.018    0.732    0.018 {method 'fetchall' of 'sqlite3.Cursor' objects}
+160020/40020    0.637    0.000    1.990    0.000 loading.py:1077(_instance)
+   800120    0.542    0.000    0.542    0.000 attributes.py:558(__get__)
+    40000    0.432    0.000    1.062    0.000 incident.py:49(to_dict)
+139940/40020    0.431    0.000    1.427    0.000 loading.py:1355(_populate_full)
+       40    0.337    0.008    0.337    0.008 encoder.py:207(iterencode)
+   160040    0.196    0.000    0.211    0.000 identity.py:219(get)
+    60000    0.181    0.000    0.418    0.000 instrumentation.py:493(new_instance)
+    60000    0.179    0.000    0.179    0.000 state.py:206(__init__)
+       20    0.142    0.007    4.767    0.238 auth.py:120(wrapper)
+       80    0.138    0.002    2.861    0.036 loading.py:216(chunks)
+   120000    0.123    0.000    1.164    0.000 strategies.py:2968(load_scalar_from_joined_new_row)
+    40000    0.089    0.000    0.089    0.000 {method 'isoformat' of 'datetime.datetime' objects}
+    60000    0.070    0.000    0.137    0.000 state.py:540(_cleanup)
+    79940    0.058    0.000    0.083    0.000 path_registry.py:183(__ne__)
+
+

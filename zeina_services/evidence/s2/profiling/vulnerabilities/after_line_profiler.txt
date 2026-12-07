@@ -1,0 +1,51 @@
+Service: vulnerabilities | Run: after | Student: Zeina Sleiman
+Workload: 300 x GET /vulnerabilities/search?severity=..&status=.. with 60,000 rows (97% Closed)
+Optimization (on): indexes (severity, status) and (status) on the vulnerability table (before: no such index)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 3.28454 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: search_vulnerabilities at line 2219
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2219                                           @app.route("/Fatima-Bazzoun-Zeina/vulnerabilities/search", methods=["GET"])
+  2220                                           @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_SECURITY_ANALYST, ROLE_AUDITOR)
+  2221                                           def search_vulnerabilities():
+  2222       300          0.6      0.0      0.0      allowed = {"cve_identifier", "severity", "asset_id", "status"}
+  2223       300         20.2      0.1      0.6      if set(request.args) - allowed:
+  2224                                                   return jsonify({"error": "Unsupported vulnerability search filters"}), 400
+  2225       300         34.5      0.1      1.1      statement = db.select(Vulnerability).order_by(Vulnerability.id)
+  2226       900          3.8      0.0      0.1      for field in request.args:
+  2227       600          6.5      0.0      0.2          if len(request.args.getlist(field)) != 1:
+  2228                                                       return jsonify({"error": f"Repeated search filter: {field}"}), 400
+  2229       600          6.0      0.0      0.2          value = request.args[field]
+  2230       600          0.3      0.0      0.0          if field == "cve_identifier":
+  2231                                                       value, error = normalize_cve(value)
+  2232       600          0.4      0.0      0.0          elif field in ("severity", "status"):
+  2233       600          8.0      0.0      0.2              value, error = normalize_asset_choice(value, THREAT_SEVERITIES if field == "severity" else VULNERABILITY_STATUSES, field)
+  2234                                                   else:
+  2235                                                       if re.fullmatch(r"[1-9][0-9]{0,18}", value) is None or not valid_record_id(int(value)):
+  2236                                                           return jsonify({"error": "asset_id must be a positive integer"}), 400
+  2237                                                       value, error = int(value), None
+  2238       600          0.2      0.0      0.0          if error:
+  2239                                                       return jsonify({"error": error}), 400
+  2240       600         86.7      0.1      2.6          statement = statement.where(getattr(Vulnerability, field) == value)
+  2241       300       3117.5     10.4     94.9      return jsonify([serialize_vulnerability(row) for row in db.session.execute(statement).scalars()]), 200
+
+Total time: 1.027 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: serialize_vulnerability at line 2139
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2139                                           def serialize_vulnerability(row):
+  2140     85400        252.3      0.0     24.6      return {"id": row.id, "title": row.title, "description": row.description,
+  2141     42700        210.4      0.0     20.5              "cve_identifier": row.cve_identifier, "cvss_score": row.cvss_score, "severity": row.severity,
+  2142     42700        215.0      0.0     20.9              "asset_id": row.asset_id, "discovery_source": row.discovery_source, "status": row.status,
+  2143     42700        349.2      0.0     34.0              "created_at": serialize_user_timestamp(row.created_at), "resolved_at": serialize_user_timestamp(row.resolved_at)}
+

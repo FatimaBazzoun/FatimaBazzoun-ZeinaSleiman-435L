@@ -1,0 +1,55 @@
+Service: incidents | Run: after | Student: Zeina Sleiman
+Workload: 20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 13.4256 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\services\incidents.py
+Function: get_all_incidents at line 87
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    87                                           @incidents_bp.get("")
+    88                                           @require_roles(ADMIN, AUDITOR, service=SERVICE)
+    89                                           def get_all_incidents():
+    90                                               """Zeina Sleiman - GET /incidents - list all incidents"""
+    91                                               # Sprint II optimization 3: reporter, analyst and asset are loaded with JOINs
+    92                                               # in the same SELECT. Before, to_dict() sent up to three queries per incident.
+    93        40          3.6      0.1      0.0      incidents = (Incident.query
+    94        40         15.4      0.4      0.1                   .options(joinedload(Incident.reporter), joinedload(Incident.assigned_analyst),
+    95        20          5.7      0.3      0.0                            joinedload(Incident.asset))
+    96        20       8965.4    448.3     66.8                   .order_by(Incident.incident_id).all())
+    97        60        372.0      6.2      2.8      return jsonify({"status": "success", "count": len(incidents),
+    98        40       4063.5    101.6     30.3                      "incidents": [i.to_dict() for i in incidents]}), 200
+
+Total time: 3.75142 s
+File: c:\Desktop\435L\Sprint2\zeina_services\app\models\incident.py
+Function: Incident.to_dict at line 49
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    49                                               def to_dict(self, include_notes=False) -> dict:
+    50     40000         76.2      0.0      2.0          data = {
+    51     40000        209.4      0.0      5.6              "incident_id": self.incident_id,
+    52     40000        181.5      0.0      4.8              "title": self.title,
+    53     40000        183.7      0.0      4.9              "description": self.description,
+    54     40000        178.9      0.0      4.8              "category": self.category,
+    55     40000        177.9      0.0      4.7              "severity": self.severity,
+    56     40000        175.6      0.0      4.7              "reporter_id": self.reporter_id,
+    57     40000        490.4      0.0     13.1              "reporter_username": self.reporter.username if self.reporter else None,
+    58     40000        173.7      0.0      4.6              "asset_id": self.asset_id,
+    59     40000        484.2      0.0     12.9              "asset_name": self.asset.asset_name if self.asset else None,
+    60     40000        178.7      0.0      4.8              "assigned_analyst_id": self.assigned_analyst_id,
+    61     60000        193.6      0.0      5.2              "assigned_analyst_username": (self.assigned_analyst.username
+    62     40000        181.7      0.0      4.8                                            if self.assigned_analyst else None),
+    63     40000        176.4      0.0      4.7              "status": self.status,
+    64     40000        444.0      0.0     11.8              "creation_date": self.creation_date.isoformat() if self.creation_date else None,
+    65     40000        188.8      0.0      5.0              "resolution_date": self.resolution_date.isoformat() if self.resolution_date else None,
+    66                                                   }
+    67     40000         27.7      0.0      0.7          if include_notes:
+    68                                                       data["investigation_notes"] = [n.to_dict() for n in self.notes]
+    69     40000         28.9      0.0      0.8          return data
+

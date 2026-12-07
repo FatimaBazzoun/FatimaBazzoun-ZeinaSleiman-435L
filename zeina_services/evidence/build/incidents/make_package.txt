@@ -1,0 +1,69 @@
+$ cd zeina_services/sprint2/incidents && make package
+python -c "import sys; from pybuilder.cli import main; sys.exit(main())" package
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Desktop\435L\Sprint2\zeina_services
+configfile: pytest.ini
+plugins: cov-7.1.0
+collected 39 items
+
+tests\test_incidents.py .......................................          [100%]
+
+- generated xml file: C:\Desktop\435L\Sprint2\zeina_services\sprint2\incidents\target\reports\junit.xml -
+============================= 39 passed in 3.89s ==============================
+PyBuilder version 0.13.25
+Build started at 2026-12-06 18:07:45
+------------------------------------------------------------
+[INFO]  Building sirms-incidents-service version 2.0.0
+[INFO]  Executing build in c:\desktop\435l\sprint2\zeina_services\sprint2\incidents
+[INFO]  Going to execute task package
+[INFO]  Compiled app/__init__.py
+[INFO]  Compiled app/auth.py
+[INFO]  Compiled app/errors.py
+[INFO]  Compiled app/extensions.py
+[INFO]  Compiled app/health.py
+[INFO]  Compiled app/models/__init__.py
+[INFO]  Compiled app/models/asset.py
+[INFO]  Compiled app/models/incident.py
+[INFO]  Compiled app/models/log.py
+[INFO]  Compiled app/models/notification.py
+[INFO]  Compiled app/models/user.py
+[INFO]  Compiled app/services/__init__.py
+[INFO]  Compiled app/services/incidents.py
+[INFO]  Compiled app/validators.py
+[INFO]  Compiled config.py
+[INFO]  Compiled run.py
+[INFO]  Build OK: 16 files compiled for the incidents service
+[INFO]  Test report written to target/reports/junit.xml
+[INFO]  Packaged app/__init__.py
+[INFO]  Packaged app/auth.py
+[INFO]  Packaged app/errors.py
+[INFO]  Packaged app/extensions.py
+[INFO]  Packaged app/health.py
+[INFO]  Packaged app/models/__init__.py
+[INFO]  Packaged app/models/asset.py
+[INFO]  Packaged app/models/incident.py
+[INFO]  Packaged app/models/log.py
+[INFO]  Packaged app/models/notification.py
+[INFO]  Packaged app/models/user.py
+[INFO]  Packaged app/services/__init__.py
+[INFO]  Packaged app/services/incidents.py
+[INFO]  Packaged app/validators.py
+[INFO]  Packaged config.py
+[INFO]  Packaged run.py
+[INFO]  Packaged requirements.txt
+[INFO]  Packaged .env.example
+[INFO]  Packaged Dockerfile
+[INFO]  Created target/sirms-incidents-service-2.0.0.zip (21585 bytes)
+------------------------------------------------------------
+BUILD SUCCESSFUL
+------------------------------------------------------------
+Build Summary
+             Project: sirms-incidents-service
+             Version: 2.0.0
+      Base directory: c:\desktop\435l\sprint2\zeina_services\sprint2\incidents
+        Environments: 
+               Tasks: prepare [8 ms] compile_sources [0 ms] run_unit_tests [0 ms] build [51 ms] test [6041 ms] package [17 ms]
+Build finished at 2026-12-06 18:07:53
+Build took 7 seconds (7997 ms)
+[exit code: 0]

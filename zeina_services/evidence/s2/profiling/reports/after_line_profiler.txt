@@ -1,0 +1,142 @@
+Service: reports | Run: after | Student: Zeina Sleiman
+Workload: 10 x GET /reports/summary; sources in a second process with 300 assets, 600 incidents, 400 threats, 1,000 log rows
+Optimization (on): one shared URL opener and the five sources read at the same time (before: new opener for each call, one source after the other)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: line_profiler 5.1.0, time unit 1 ms
+
+Timer unit: 0.001 s
+
+Total time: 3.1693 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: security_summary_report at line 2728
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2728                                           @app.route("/Fatima-Bazzoun-Zeina/reports/summary", methods=["GET"])
+  2729                                           @require_user_roles(ROLE_SECURITY_ADMINISTRATOR, ROLE_AUDITOR)
+  2730                                           def security_summary_report():
+  2731        10       3169.3    316.9    100.0      return generate_security_report("summary")
+
+Total time: 3.16922 s
+File: C:\Desktop\435L\Sprint2\app.py
+Function: generate_security_report at line 2718
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+  2718                                           def generate_security_report(kind):
+  2719        10          1.1      0.1      0.0      if request.args or request.get_data():
+  2720                                                   return jsonify({"error": "Report APIs do not accept query parameters or request bodies"}), 400
+  2721        10          0.0      0.0      0.0      try:
+  2722        10          0.2      0.0      0.0          client = ReportAPIClient(app.config["REPORT_SERVICE_URLS"], request.headers["Authorization"])
+  2723        10       3167.9    316.8    100.0          return jsonify(SecurityReportsService(client).generate(kind)), 200
+  2724                                               except ReportSourceError as error:
+  2725                                                   return jsonify({"error": str(error), "source": error.source}), error.status
+
+Total time: 3.09953 s
+File: C:\Desktop\435L\Sprint2\security_reports.py
+Function: SecurityReportsService.generate at line 144
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   144                                               def generate(self, kind):
+   145        10          0.0      0.0      0.0          if kind == "summary":
+   146        10       3075.8    307.6     99.2              users, assets, incidents, threats, activity = [self.records(name) for name in SOURCE_PATHS]
+   147        20          0.0      0.0      0.0              result = {"users": len(users), "assets": len(assets), "incidents": len(incidents), "threats": len(threats),
+   148        10          2.1      0.2      0.1                        "open_incidents": sum(row["status"] == "Open" for row in incidents),
+   149        10          1.3      0.1      0.0                        "critical_threats": sum(row["severity"] == "Critical" for row in threats),
+   150        20         20.0      1.0      0.6                        "recent_security_activities": self.recent(activity, "timestamp", "activity",
+   151        10          0.0      0.0      0.0                            ("id", "user_id", "action", "timestamp", "severity", "related_service"))}
+   152                                                   elif kind == "incidents":
+   153                                                       rows = self.records(kind)
+   154                                                       result = {"total_incidents": len(rows), "incidents_by_severity": self.grouped(rows, "severity", SEVERITIES),
+   155                                                                 "incidents_by_status": self.grouped(rows, "status", INCIDENT_STATUSES)}
+   156                                                   elif kind == "assets":
+   157                                                       rows = self.records(kind)
+   158                                                       result = {"total_assets": len(rows), "critical_assets": sum(row["criticality"] == "Critical" for row in rows),
+   159                                                                 "assets_by_type": self.grouped(rows, "asset_type", ASSET_TYPES)}
+   160                                                   elif kind == "threats":
+   161                                                       rows = self.records(kind)
+   162                                                       # Keep the required indicator fields only; source validation guarantees enums/dates.
+   163                                                       fields = ("id", "threat_type", "threat_value", "description", "severity", "source", "date_added")
+   164                                                       if any(any(key not in row or not isinstance(row[key], str) for key in fields if key != "id") for row in rows):
+   165                                                           raise ReportSourceError(kind, "Threat source is missing required indicator fields", 502)
+   166                                                       result = {"total_threats": len(rows), "threats_by_severity": self.grouped(rows, "severity", SEVERITIES),
+   167                                                                 "threats_by_type": self.grouped(rows, "threat_type", THREAT_TYPES),
+   168                                                                 "recent_threats": self.recent(rows, "date_added", kind, fields)}
+   169                                                   elif kind == "vulnerabilities":
+   170                                                       rows = self.records(kind)
+   171                                                       result = {"total_vulnerabilities": len(rows), "vulnerabilities_by_severity": self.grouped(rows, "severity", SEVERITIES),
+   172                                                                 "vulnerabilities_by_status": self.grouped(rows, "status", VULNERABILITY_STATUSES),
+   173                                                                 "critical_vulnerabilities": sum(row["severity"] == "Critical" for row in rows)}
+   174                                                   elif kind == "activity":
+   175                                                       rows = self.records(kind)
+   176                                                       actions = Counter(row["action"] for row in rows)
+   177                                                       result = {"total_user_activities": len(rows), "login_attempts": actions["LOGIN_SUCCESS"] + actions["LOGIN_FAILURE"],
+   178                                                                 "failed_login_attempts": actions["LOGIN_FAILURE"],
+   179                                                                 "most_performed_actions": [{"action": action, "count": count}
+   180                                                                                            for action, count in sorted(actions.items(), key=lambda pair: (-pair[1], pair[0]))[:10]]}
+   181                                                   else:
+   182                                                       raise ValueError("Unknown report kind")
+   183        10          0.2      0.0      0.0          return {"generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), **result}
+
+Total time: 4.21564 s
+File: C:\Desktop\435L\Sprint2\security_reports.py
+Function: ReportAPIClient.fetch at line 45
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    45                                               def fetch(self, source):
+    46        50          0.1      0.0      0.0          url = self.sources.get(source)
+    47        50          0.0      0.0      0.0          if not url:
+    48                                                       raise ReportSourceError(source, "Required report source is not configured or implemented")
+    49        50          0.1      0.0      0.0          if not isinstance(url, str):
+    50                                                       raise ReportSourceError(source, "Report source configuration is invalid")
+    51        50          0.0      0.0      0.0          try:
+    52        50          0.2      0.0      0.0              parsed = urlsplit(url)
+    53                                                   except ValueError as error:
+    54                                                       raise ReportSourceError(source, "Report source configuration is invalid") from error
+    55        50          1.1      0.0      0.0          if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username
+    56        50          0.2      0.0      0.0                  or parsed.password or parsed.query or parsed.fragment):
+    57                                                       raise ReportSourceError(source, "Report source configuration is invalid")
+    58        50          0.0      0.0      0.0          try:
+    59        50          6.3      0.1      0.2              outgoing = Request(url, headers={"Authorization": self.authorization, "Accept": "application/json"}, method="GET")
+    60       100       4101.7     41.0     97.3              with build_opener(NoReportRedirects()).open(outgoing, timeout=4) as response:
+    61        50          0.1      0.0      0.0                  if response.status != 200:
+    62                                                               status = 503 if response.status >= 500 or response.status == 404 else 502
+    63                                                               raise ReportSourceError(source, "Required report source did not return a successful response", status)
+    64        50          0.5      0.0      0.0                  media_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    65        50          0.0      0.0      0.0                  if media_type != "application/json" and not media_type.endswith("+json"):
+    66                                                               raise ReportSourceError(source, "Report source returned an invalid response", 502)
+    67        50          0.1      0.0      0.0                  content = bytearray()
+    68       170         56.3      0.3      1.3                  while chunk := response.read(65536):
+    69       120          1.5      0.0      0.0                      content.extend(chunk)
+    70       120          0.1      0.0      0.0                      if len(content) > 8 * 1024 * 1024:
+    71                                                                   raise ReportSourceError(source, "Report source response exceeds the supported size", 502)
+    72        50         46.9      0.9      1.1                  payload = json.loads(content)
+    73                                                   except HTTPError as error:
+    74                                                       status = 503 if error.code >= 500 or error.code == 404 else 502
+    75                                                       error.close()
+    76                                                       raise ReportSourceError(source, "Required report source did not return a successful response", status) from error
+    77                                                   except (URLError, OSError) as error:
+    78                                                       raise ReportSourceError(source, "Required report source is unavailable") from error
+    79                                                   except (ValueError, UnicodeError) as error:
+    80                                                       raise ReportSourceError(source, "Report source returned invalid JSON", 502) from error
+    81        50          0.1      0.0      0.0          if source == "users":
+    82        10          0.0      0.0      0.0              payload = payload.get("users") if isinstance(payload, dict) else None
+    83        50          0.0      0.0      0.0          if not isinstance(payload, list):
+    84                                                       raise ReportSourceError(source, "Report source returned an incompatible record list", 502)
+    85        50          0.0      0.0      0.0          return payload
+
+Total time: 2.82923 s
+File: C:\Desktop\435L\Sprint2\zeina_services\s2\service.py
+Function: PrefetchedClient.fetch at line 47
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    47                                               def fetch(self, source):
+    48        50          0.1      0.0      0.0          pending = self._pending.pop(source, None)
+    49        50          0.0      0.0      0.0          if pending is None:
+    50                                                       return self._client.fetch(source)
+    51        50       2829.1     56.6    100.0          return pending.result()   # raises the same ReportSourceError as a direct call
+

@@ -1,0 +1,23 @@
+Service: incidents | Run: before | Student: Zeina Sleiman
+Workload: 20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: memory_profiler
+Process memory before workload: 83.34 MiB
+Peak process memory during workload: 88.42 MiB
+Increase: 5.07 MiB
+
+Line-by-line memory of one request (/incidents):
+Filename: c:\Desktop\435L\Sprint2\zeina_services\app\services\incidents.py
+
+Line #    Mem usage    Increment  Occurrences   Line Contents
+=============================================================
+    86   84.344 MiB   84.344 MiB           1   @incidents_bp.get("")
+    87                                         @require_roles(ADMIN, AUDITOR, service=SERVICE)
+    88                                         def get_all_incidents():
+    89                                             """Zeina Sleiman - GET /incidents - list all incidents"""
+    90   84.453 MiB    0.109 MiB           1       incidents = Incident.query.order_by(Incident.incident_id).all()
+    91   87.328 MiB    1.457 MiB           3       return jsonify({"status": "success", "count": len(incidents),
+    92   87.328 MiB    1.418 MiB        2002                       "incidents": [i.to_dict() for i in incidents]}), 200
+
+

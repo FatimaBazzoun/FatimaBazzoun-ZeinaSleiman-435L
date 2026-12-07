@@ -1,0 +1,96 @@
+Service 1 - Users and Identity Management - HTTP status codes (Zeina Sleiman)
+
+### 200 OK - valid login
+$ curl -X POST http://127.0.0.1:5201/users/login -H Content-Type:\ application/json -d \{\"username\":\"auditor1\"\,\"password\":\"Passw0rd\!\"\} 
+{"message":"Authentication successful","status":"success","token":"<token>","token_type":"Bearer","user":{"account_status":"Active","created_date":"2026-12-06T16:17:06.771368","department":"Compliance","email":"auditor1@sirms.local","full_name":"Amal Auditor","last_login_date":"2026-12-06T16:18:27.895948","role":"Auditor","user_id":3,"username":"auditor1"}}
+
+[HTTP 200]
+
+### 400 Bad Request - login without password
+$ curl -X POST http://127.0.0.1:5201/users/login -H Content-Type:\ application/json -d \{\"username\":\"admin\"\} 
+{"message":"username (or email) and password are required","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - weak password and invalid email on register
+$ curl -X POST http://127.0.0.1:5201/users/register -H Content-Type:\ application/json -d \{\"full_name\":\"T\"\,\"username\":\"tester\"\,\"email\":\"not-an-email\"\,\"password\":\"weak\"\,\"department\":\"IT\"\,\"role\":\"Regular\ User\"\} 
+{"details":{"received":"not-an-email"},"message":"Invalid email format","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - malformed JSON
+$ curl -X POST http://127.0.0.1:5201/users/register -H Content-Type:\ application/json -d \{\"full_name\":\  
+{"message":"Request body must be a JSON object","status":"error"}
+
+[HTTP 400]
+
+### 401 Unauthorized - no token
+$ curl http://127.0.0.1:5201/users 
+{"message":"Missing authentication token. Send 'Authorization: Bearer <token>'","status":"error"}
+
+[HTTP 401]
+
+### 401 Unauthorized - wrong password
+$ curl -X POST http://127.0.0.1:5201/users/login -H Content-Type:\ application/json -d \{\"username\":\"admin\"\,\"password\":\"Wrong1234\"\} 
+{"message":"Invalid username or password","status":"error"}
+
+[HTTP 401]
+
+### 401 Unauthorized - token that was changed
+$ curl http://127.0.0.1:5201/users -H Authorization:\ Bearer\ abc.def.ghi 
+{"message":"Invalid authentication token.","status":"error"}
+
+[HTTP 401]
+
+### 403 Forbidden - Regular User lists all users
+$ curl http://127.0.0.1:5201/users -H Authorization:\ Bearer\ <token> 
+{"message":"User does not have permission to perform this operation","status":"error"}
+
+[HTTP 403]
+
+### 403 Forbidden - suspended account logs in
+$ curl -X POST http://127.0.0.1:5201/users/login -H Content-Type:\ application/json -d \{\"username\":\"suspended1\"\,\"password\":\"Passw0rd\!\"\} 
+{"message":"Account is Suspended. Contact an administrator.","status":"error"}
+
+[HTTP 403]
+
+### 404 Not Found - user does not exist
+$ curl http://127.0.0.1:5201/users/nobody -H Authorization:\ Bearer\ <token> 
+{"details":{"username":"nobody"},"message":"User not found","status":"error"}
+
+[HTTP 404]
+
+### 500 Internal Server Error - unexpected failure (fault injection)
+$ curl http://127.0.0.1:5201/users -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ internal 
+{"details":{"reference":"e3006b10ed59"},"message":"Internal server error","status":"error"}
+
+[HTTP 500]
+
+### Server log for the 500 above: the detail stays on the server
+users-1  | [2026-12-06 16:18:28,500] INFO in __init__: POST /users/login -> 403 (241.6 ms)
+users-1  | [2026-12-06 16:18:28,516] INFO in __init__: GET /users/nobody -> 404 (1.8 ms)
+users-1  | [2026-12-06 16:18:28,528] ERROR in errors: Unhandled error (reference e3006b10ed59)
+users-1  | Traceback (most recent call last):
+users-1  |   File "/usr/local/lib/python3.12/site-packages/flask/app.py", line 915, in full_dispatch_request
+users-1  |     rv = self.preprocess_request()
+users-1  |          ^^^^^^^^^^^^^^^^^^^^^^^^^
+users-1  |   File "/usr/local/lib/python3.12/site-packages/flask/app.py", line 1291, in preprocess_request
+users-1  |     rv = self.ensure_sync(before_func)()
+users-1  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+users-1  |   File "/srv/sirms/app/__init__.py", line 88, in start_timer_and_faults
+users-1  |     raise RuntimeError("Simulated unexpected failure with internal detail: db_password=hunter2")
+users-1  | RuntimeError: Simulated unexpected failure with internal detail: db_password=hunter2
+users-1  | [2026-12-06 16:18:28,530] INFO in __init__: GET /users -> 500 (1.6 ms)
+
+### 503 Service Unavailable - database not available (fault injection)
+$ curl -i http://127.0.0.1:5201/users -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ unavailable 
+HTTP/1.1 503 SERVICE UNAVAILABLE
+Content-Length: 117
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 16:18:29 GMT
+Retry-After: 30
+Server: waitress
+
+{"details":{"dependency":"database"},"message":"Service temporarily unavailable. Try again later.","status":"error"}
+
+[HTTP 503]

@@ -1,0 +1,2557 @@
+{
+  "info": {
+    "_postman_id": "d22473d2-757f-49eb-bf10-231522012ac2",
+    "name": "SIRMS - Services 1-3 (Zeina Sleiman)",
+    "description": "Security Incident Detection and Response Management System - EECE 435L Sprint I.\nServices implemented by Zeina Sleiman: 1 Users & Identity (/users), 2 Asset Management (/assets), 3 Incident Management (/incidents).\n\nSETUP\n1. python database/seed.py  then  python run.py\n2. Import environment.json and select the 'SIRMS Local' environment.\n3. Run a login request from folder 0. Its test script stores the JWT in {{token}}; every other request sends 'Authorization: Bearer {{token}}'.\n4. To demonstrate an unauthorized attempt, log in as a different role and re-send the same request.\n\nAll seeded passwords: Passw0rd!\nSeeded ids: admin=1, analyst1=2, auditor1=3, user1=4, suspended1=5, analyst2=6, user2=7; assets 1-10; incidents 1-6.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Login (run one of these first)",
+      "description": "Zeina Sleiman - Each login overwrites {{token}}. Re-run the login for the role you want to test next.",
+      "item": [
+        {
+          "name": "Login as Security Administrator (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login. Verifies the bcrypt password hash and returns a signed JWT. The test script saves the token into the {{token}} environment variable, which every other request uses in its Authorization header.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.token) {",
+                  "  pm.environment.set('token', j.token);",
+                  "  pm.environment.set('token_role', j.user.role);",
+                  "  console.log('Saved token for ' + j.user.username);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Security Analyst (analyst1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login. Verifies the bcrypt password hash and returns a signed JWT. The test script saves the token into the {{token}} environment variable, which every other request uses in its Authorization header.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"analyst1\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.token) {",
+                  "  pm.environment.set('token', j.token);",
+                  "  pm.environment.set('token_role', j.user.role);",
+                  "  console.log('Saved token for ' + j.user.username);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Auditor (auditor1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login. Verifies the bcrypt password hash and returns a signed JWT. The test script saves the token into the {{token}} environment variable, which every other request uses in its Authorization header.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"auditor1\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.token) {",
+                  "  pm.environment.set('token', j.token);",
+                  "  pm.environment.set('token_role', j.user.role);",
+                  "  console.log('Saved token for ' + j.user.username);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Regular User (user1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login. Verifies the bcrypt password hash and returns a signed JWT. The test script saves the token into the {{token}} environment variable, which every other request uses in its Authorization header.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"user1\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.token) {",
+                  "  pm.environment.set('token', j.token);",
+                  "  pm.environment.set('token_role', j.user.role);",
+                  "  console.log('Saved token for ' + j.user.username);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Second Analyst (analyst2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login. Verifies the bcrypt password hash and returns a signed JWT. The test script saves the token into the {{token}} environment variable, which every other request uses in its Authorization header. Useful for showing an analyst who is NOT assigned to an incident.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"analyst2\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var j = pm.response.json();",
+                  "if (j.token) {",
+                  "  pm.environment.set('token', j.token);",
+                  "  pm.environment.set('token_role', j.user.role);",
+                  "  console.log('Saved token for ' + j.user.username);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - wrong password (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - Failed authentication. Same message for unknown user and wrong password so the API does not leak which one. Writes a LOGIN_FAILED audit log.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"wrongpassword\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login - suspended account (expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - Correct password but account_status = Suspended. Authentication is blocked and a LOGIN_BLOCKED audit log is written.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"suspended1\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login - empty body (expect 400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - Empty request body rejected by validation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Service 1 - Users and Identity Management",
+      "description": "Zeina Sleiman - Routes under /users.",
+      "item": [
+        {
+          "name": "1. Register user - public Regular User (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/register. No token needed for role Regular User. Validates required fields, email format, username/email uniqueness and password rules (8+ chars, uppercase, lowercase, digit). Password stored as bcrypt hash.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Nour Khalil\",\n  \"username\": \"nour.k\",\n  \"email\": \"nour.k@sirms.local\",\n  \"password\": \"Passw0rd!\",\n  \"department\": \"Marketing\",\n  \"role\": \"Regular User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1b. Register user - privileged role, needs admin token (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "description": "Zeina Sleiman - Creating a Security Analyst / Auditor / Security Administrator requires a logged-in Security Administrator. Log in as a regular user first and re-send to see the 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Third Analyst\",\n  \"username\": \"analyst3\",\n  \"email\": \"analyst3@sirms.local\",\n  \"password\": \"Passw0rd!\",\n  \"department\": \"SOC\",\n  \"role\": \"Security Analyst\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1c. Register user - duplicate username (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "description": "Zeina Sleiman - Username 'admin' already exists. Uniqueness is checked case-insensitively and enforced by a UNIQUE index.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Duplicate\",\n  \"username\": \"admin\",\n  \"email\": \"other@sirms.local\",\n  \"password\": \"Passw0rd!\",\n  \"department\": \"IT\",\n  \"role\": \"Regular User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1d. Register user - invalid email and weak password (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "description": "Zeina Sleiman - Validation error: email format fails the regex and the password breaks the strength rules.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Bad Input\",\n  \"username\": \"badinput\",\n  \"email\": \"not-an-email\",\n  \"password\": \"abc\",\n  \"department\": \"IT\",\n  \"role\": \"Regular User\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1e. Register user - missing fields (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "register"
+              ]
+            },
+            "description": "Zeina Sleiman - Only username is sent. Response lists the missing required fields.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"onlyname\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. Login - see folder 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "login"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /users/login is demonstrated in folder 0.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Passw0rd!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Get all users (200 for admin/auditor, 403 for analyst)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /users. Allowed roles: Security Administrator, Auditor. Returns {status, count, users[]}; password hashes are never included. Log in as analyst1 and re-send to see the 403 and the UNAUTHORIZED_ACCESS audit log."
+          }
+        },
+        {
+          "name": "6. Get user by username - exists (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/analyst1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "analyst1"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /users/{username}. Admin and Auditor can read any user; a Regular User only their own record."
+          }
+        },
+        {
+          "name": "6b. Get user by username - not found (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/ghost",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "ghost"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example: user does not exist."
+          }
+        },
+        {
+          "name": "6c. Get user by username - own account as user1 (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/user1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "user1"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1 first. Then change the path to /users/admin to see the 403 ownership check."
+          }
+        },
+        {
+          "name": "3. Update user - admin updates user 4 (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "4"
+              ]
+            },
+            "description": "Zeina Sleiman - PUT /users/{id}. Updatable: full_name, email, department. Admin may also send role and account_status. Writes USER_UPDATED (and ROLE_CHANGED / ACCOUNT_STATUS_CHANGED when relevant).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Rami Regular Updated\",\n  \"email\": \"rami.updated@sirms.local\",\n  \"department\": \"Accounting\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3b. Update user - own account as user1 (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "4"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1 first. user1 has id 4; a regular user may only update their own record.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"department\": \"Finance Operations\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3c. Update user - regular user tries to change own role (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "4"
+              ]
+            },
+            "description": "Zeina Sleiman - Only a Security Administrator can change role or account_status.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Security Administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3d. Update user - admin changes role (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/8",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "8"
+              ]
+            },
+            "description": "Zeina Sleiman - Changes the role of the user registered in request 1 (id 8 on a fresh seed). Writes a ROLE_CHANGED audit log with Critical severity.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"Auditor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3e. Update user - admin suspends account (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/8",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "8"
+              ]
+            },
+            "description": "Zeina Sleiman - Sets account_status to Suspended; that user can no longer log in. Writes ACCOUNT_STATUS_CHANGED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"account_status\": \"Suspended\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Delete user - admin (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/8",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "8"
+              ]
+            },
+            "description": "Zeina Sleiman - DELETE /users/{id}. Admin only. Deletes the user registered in request 1. Writes USER_DELETED. Users referenced by assets or incidents return 409 instead."
+          }
+        },
+        {
+          "name": "4b. Delete user - analyst token (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "4"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as analyst1 first. Unauthorized deletion attempt, recorded as UNAUTHORIZED_ACCESS."
+          }
+        },
+        {
+          "name": "4c. Delete user - not found (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "999"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Service 2 - Asset Management",
+      "description": "Zeina Sleiman - Routes under /assets.",
+      "item": [
+        {
+          "name": "1. Create asset - admin (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /assets. Required: asset_name, asset_type, ip_address, department, owner (username or user_id), criticality_level. Optional: operating_system, location, status (default Active). Writes ASSET_CREATED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Backup Server 02\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"10.0.1.99\",\n  \"operating_system\": \"Debian 12\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"location\": \"Beirut DC - Rack 2\",\n  \"criticality_level\": \"High\",\n  \"status\": \"Active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1b. Create asset - second asset, Low criticality (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - Second asset so there is an unused one to delete later (id 12 on a fresh seed).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Test Workstation\",\n  \"asset_type\": \"Workstation\",\n  \"ip_address\": \"10.0.5.5\",\n  \"department\": \"IT\",\n  \"owner\": 1,\n  \"criticality_level\": \"Low\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1c. Create asset - invalid IP (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - ip_address is validated with Python's ipaddress module.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Bad IP Box\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"999.1.1\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"High\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1d. Create asset - invalid criticality (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - criticality_level must be Low, Medium, High or Critical. Response lists allowed values.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Bad Crit\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"10.1.1.1\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"Extreme\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1e. Create asset - invalid type (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - asset_type must be one of Server, Workstation, Database, Application, Network Device, Cloud Resource.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Bad Type\",\n  \"asset_type\": \"Toaster\",\n  \"ip_address\": \"10.1.1.1\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"Low\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1f. Create asset - analyst token (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as analyst1 first. Only Security Administrator can create assets.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Rogue Box\",\n  \"asset_type\": \"Server\",\n  \"ip_address\": \"10.0.9.9\",\n  \"department\": \"IT\",\n  \"owner\": \"admin\",\n  \"criticality_level\": \"Low\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Get all assets (200 admin/auditor, 403 user)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /assets. Allowed: Security Administrator, Auditor. Each asset includes criticality_level and status. Log in as user1 and re-send to see the 403."
+          }
+        },
+        {
+          "name": "5. Get asset by id - exists (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "1"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /assets/{id}. Allowed: Admin, Analyst, Auditor. Includes related_incidents."
+          }
+        },
+        {
+          "name": "5b. Get asset by id - not found (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "999"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example."
+          }
+        },
+        {
+          "name": "6. Search - by criticality",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?criticality_level=Critical",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "criticality_level",
+                  "value": "Critical"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - GET /assets/search. Supported: asset_name, asset_type, ip_address, department, criticality_level, status. Filters combine with AND."
+          }
+        },
+        {
+          "name": "6b. Search - by department and type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?department=Finance&asset_type=Server",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "department",
+                  "value": "Finance"
+                },
+                {
+                  "key": "asset_type",
+                  "value": "Server"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - Combined filters."
+          }
+        },
+        {
+          "name": "6c. Search - by name (partial, case-insensitive)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?asset_name=server",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "asset_name",
+                  "value": "server"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - Substring match; LIKE wildcards in the input are escaped."
+          }
+        },
+        {
+          "name": "6d. Search - by IP prefix",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?ip_address=10.0.1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "ip_address",
+                  "value": "10.0.1"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - Prefix match on ip_address."
+          }
+        },
+        {
+          "name": "6e. Search - by asset type",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?asset_type=Workstation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "asset_type",
+                  "value": "Workstation"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - Exact match on asset_type."
+          }
+        },
+        {
+          "name": "6f. Search - no parameters (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ]
+            },
+            "description": "Zeina Sleiman - At least one supported parameter is required."
+          }
+        },
+        {
+          "name": "6g. Search - unknown parameter (400)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/search?color=red",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "color",
+                  "value": "red"
+                }
+              ]
+            },
+            "description": "Zeina Sleiman - Unknown parameters are rejected rather than silently ignored."
+          }
+        },
+        {
+          "name": "2. Update asset - admin (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "10"
+              ]
+            },
+            "description": "Zeina Sleiman - PUT /assets/{id}. Updatable: asset_name, asset_type, ip_address, owner, department, criticality_level, status, operating_system, location. Response contains before and after snapshots. Writes ASSET_UPDATED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"asset_name\": \"Intern Workstation (reimaged)\",\n  \"criticality_level\": \"Medium\",\n  \"status\": \"Under Maintenance\",\n  \"owner\": \"user1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2b. Update asset - invalid status (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "10"
+              ]
+            },
+            "description": "Zeina Sleiman - status must be Active, Inactive or Under Maintenance.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Broken\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2c. Update asset - auditor token (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "10"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as auditor1 first. Auditor is read-only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3. Delete asset - linked to incidents (409)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "1"
+              ]
+            },
+            "description": "Zeina Sleiman - Asset 1 is referenced by an incident, so deletion is refused and the related incident IDs are returned."
+          }
+        },
+        {
+          "name": "3b. Delete asset - unused asset (200)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/12",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "12"
+              ]
+            },
+            "description": "Zeina Sleiman - Deletes the asset created in request 1b. Writes ASSET_DELETED."
+          }
+        },
+        {
+          "name": "3c. Delete asset - auditor token (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "2"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as auditor1 first. Unauthorized deletion attempt."
+          }
+        },
+        {
+          "name": "3d. Delete asset - not found (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/assets/999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "assets",
+                "999"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Service 3 - Incident Management",
+      "description": "Zeina Sleiman - Routes under /incidents. Run in order for the lifecycle demo.",
+      "item": [
+        {
+          "name": "1. Create incident - regular user, Critical (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /incidents. Required: title, description, category, severity, affected_asset (existing asset id). Reporter is taken from the JWT. Log in as user1 first. Writes INCIDENT_CREATED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Ransomware note displayed on HR workstation\",\n  \"description\": \"All documents renamed with .locked extension and a ransom note appeared.\",\n  \"category\": \"Malware Infection\",\n  \"severity\": \"Critical\",\n  \"affected_asset\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1b. Create incident - admin, Low, explicit reporter (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - An admin may name the reporter (username or user_id).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Port scan from internal IP\",\n  \"description\": \"IDS detected a slow port scan from 10.0.3.14.\",\n  \"category\": \"Other\",\n  \"severity\": \"Low\",\n  \"reporter\": \"user2\",\n  \"affected_asset\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1c. Create incident - Medium (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - Medium: event requiring investigation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Repeated failed logins on payroll app\",\n  \"description\": \"15 failed logins for one account in 5 minutes.\",\n  \"category\": \"Account Compromise\",\n  \"severity\": \"Medium\",\n  \"affected_asset\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1d. Create incident - High (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - High: event affecting an important system.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Firewall rule changed without ticket\",\n  \"description\": \"Inbound rule added allowing RDP from the internet.\",\n  \"category\": \"Unauthorized Access\",\n  \"severity\": \"High\",\n  \"affected_asset\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1e. Create incident - invalid severity (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - severity must be Low, Medium, High or Critical.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test\",\n  \"description\": \"Test\",\n  \"category\": \"Other\",\n  \"severity\": \"Urgent\",\n  \"affected_asset\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1f. Create incident - missing affected_asset (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - affected_asset is required by the specification.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test\",\n  \"description\": \"Test\",\n  \"category\": \"Other\",\n  \"severity\": \"Low\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1g. Create incident - asset not found (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - affected_asset must reference an existing asset.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test\",\n  \"description\": \"Test\",\n  \"category\": \"Other\",\n  \"severity\": \"Low\",\n  \"affected_asset\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1h. Create incident - auditor token (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as auditor1 first. Auditor cannot create records.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test\",\n  \"description\": \"Test\",\n  \"category\": \"Other\",\n  \"severity\": \"Low\",\n  \"affected_asset\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. Get all incidents (200 admin/auditor, 403 others)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /incidents. Includes status and assigned analyst for each incident."
+          }
+        },
+        {
+          "name": "3. Get incident by id - admin (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1"
+              ]
+            },
+            "description": "Zeina Sleiman - GET /incidents/{id}. Returns the incident with investigation_notes. Regular users only their own reports; analysts only assigned incidents."
+          }
+        },
+        {
+          "name": "3b. Get incident by id - not found (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "999"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example."
+          }
+        },
+        {
+          "name": "3c. Get incident by id - user1 tracks own incident (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1 first. Incident 1 was reported by user1."
+          }
+        },
+        {
+          "name": "3d. Get incident by id - user1 on someone else's incident (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "3"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1 first. Incident 3 was reported by admin."
+          }
+        },
+        {
+          "name": "4. Assign incident - admin (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "assign"
+              ]
+            },
+            "description": "Zeina Sleiman - PUT /incidents/{id}/assign. Checks: incident exists, target has role Security Analyst and is Active, incident not Closed. Writes INCIDENT_ASSIGNED and creates an 'Incident Assignment' notification for the analyst.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4b. Assign incident - target is not an analyst (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "assign"
+              ]
+            },
+            "description": "Zeina Sleiman - User 3 is an Auditor, so the assignment is rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4c. Assign incident - analyst not found (404)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "assign"
+              ]
+            },
+            "description": "Zeina Sleiman - Resource error example.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4d. Assign incident - analyst token (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/2/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "2",
+                "assign"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as analyst1 first. Only Security Administrator can assign.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"analyst_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Status - invalid transition Open -> Closed (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as analyst1 (assigned in request 4). Jumping steps is rejected; response shows allowed_next_status and the lifecycle.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Closed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5a. Status - Open -> Under Investigation (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - PUT /incidents/{id}/status. Lifecycle: Open -> Under Investigation -> Mitigated -> Resolved -> Closed. Writes INCIDENT_STATUS_UPDATED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Under Investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Add investigation note - analyst (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/notes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "notes"
+              ]
+            },
+            "description": "Zeina Sleiman - POST /incidents/{id}/notes. Note is linked to the incident (FK incident_id) and to the analyst from the JWT (FK analyst_id). Response returns the updated incident with all notes. Writes INVESTIGATION_NOTE_ADDED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note_content\": \"Collected email headers. Sender domain fails SPF and DKIM; blocked at the mail gateway.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6b. Add investigation note - empty content (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/notes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "notes"
+              ]
+            },
+            "description": "Zeina Sleiman - Validation error.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note_content\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6c. Add investigation note - regular user token (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/notes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "notes"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1 first. Regular users cannot add notes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note_content\": \"I should not be able to do this.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5b. Status - Under Investigation -> Mitigated (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Second lifecycle step (analyst1 token).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Mitigated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5c. Status - Mitigated -> Resolved (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Sets resolution_date automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5d. Status - Resolved -> Closed (200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Final lifecycle step.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Closed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5e. Status - change on closed incident (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - A Closed incident cannot change status.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5f. Status - analyst on incident not assigned to them (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/2/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "2",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as analyst1. Incident 2 is unassigned, so the update is refused and logged as UNAUTHORIZED_ACCESS.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Under Investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5g. Status - regular user token (403)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/2/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "2",
+                "status"
+              ]
+            },
+            "description": "Zeina Sleiman - Log in as user1. Regular users cannot modify incident status.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Under Investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3e. Get incident 1 - closed, with notes and resolution date (200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incidents/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incidents",
+                "1"
+              ]
+            },
+            "description": "Zeina Sleiman - Final state of the lifecycle demo."
+          }
+        }
+      ]
+    }
+  ]
+}

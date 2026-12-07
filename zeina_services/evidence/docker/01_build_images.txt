@@ -1,0 +1,187 @@
+== 1. Build one image per service ==
+
+$ docker build -t sirms-zeina-users:sprint2 -f sprint2/users/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.02kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 1.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 138B 0.1s done
+#3 DONE 0.1s
+
+#4 [1/7] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#4 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 900B 0.2s done
+#5 DONE 0.2s
+
+#6 [4/7] RUN pip install --no-cache-dir -r requirements.txt     && useradd --uid 10001 --no-create-home sirms     && mkdir /data && chown sirms:sirms /data
+#6 CACHED
+
+#7 [6/7] COPY app ./app
+#7 CACHED
+
+#8 [3/7] COPY requirements.txt ./
+#8 CACHED
+
+#9 [5/7] COPY config.py run.py ./
+#9 CACHED
+
+#10 [2/7] WORKDIR /srv/sirms
+#10 CACHED
+
+#11 [7/7] COPY database ./database
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:a107a85e8c330e141e436646a8a9a2789a5051f28033807213725d105968eab2 done
+#12 exporting config sha256:08837044feb0207a53b4dbf924309d940e3a53e2061f687d3ebac668472fe1d7 done
+#12 exporting attestation manifest sha256:688e1ced5aa20cce5a7b37edf8d59b93953c5ef99e29f2a4890b415c63ae885c 0.0s done
+#12 exporting manifest list sha256:74a15edb5f0d30f0129006875c6101203c78a48cc8152a2ad6d9989ddb0c34e8
+#12 exporting manifest list sha256:74a15edb5f0d30f0129006875c6101203c78a48cc8152a2ad6d9989ddb0c34e8 0.0s done
+#12 naming to docker.io/library/sirms-zeina-users:sprint2 done
+#12 unpacking to docker.io/library/sirms-zeina-users:sprint2 done
+#12 DONE 0.1s
+[exit code: 0]
+
+$ docker build -t sirms-zeina-assets:sprint2 -f sprint2/assets/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.01kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.3s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 138B 0.0s done
+#3 DONE 0.0s
+
+#4 [1/7] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#4 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 900B 0.2s done
+#5 DONE 0.2s
+
+#6 [5/7] COPY config.py run.py ./
+#6 CACHED
+
+#7 [6/7] COPY app ./app
+#7 CACHED
+
+#8 [2/7] WORKDIR /srv/sirms
+#8 CACHED
+
+#9 [3/7] COPY requirements.txt ./
+#9 CACHED
+
+#10 [4/7] RUN pip install --no-cache-dir -r requirements.txt     && useradd --uid 10001 --no-create-home sirms     && mkdir /data && chown sirms:sirms /data
+#10 CACHED
+
+#11 [7/7] COPY database ./database
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:b6675e0b3aa890e88da8e09851d4098b80de755ea3b70fa2eead79206aa9f1f5 done
+#12 exporting config sha256:8c5a5e3e69482578b54c06682d3adb772d93cf62c6385498dcf21abaeabfd724 done
+#12 exporting attestation manifest sha256:c1533c9bd91dbdd5026977cbd9af00378a981212d132394e1d93e6dc512143af 0.0s done
+#12 exporting manifest list sha256:93eb38b985acbdc4c591f597db01f0f6f4b29c80ace8b1645ecba04708310b40 0.0s done
+#12 naming to docker.io/library/sirms-zeina-assets:sprint2
+#12 naming to docker.io/library/sirms-zeina-assets:sprint2 done
+#12 unpacking to docker.io/library/sirms-zeina-assets:sprint2 done
+#12 DONE 0.1s
+[exit code: 0]
+
+$ docker build -t sirms-zeina-incidents:sprint2 -f sprint2/incidents/Dockerfile .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.03kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.3s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 138B 0.0s done
+#3 DONE 0.1s
+
+#4 [1/7] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+#4 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 900B 0.2s done
+#5 DONE 0.2s
+
+#6 [6/7] COPY app ./app
+#6 CACHED
+
+#7 [2/7] WORKDIR /srv/sirms
+#7 CACHED
+
+#8 [4/7] RUN pip install --no-cache-dir -r requirements.txt     && useradd --uid 10001 --no-create-home sirms     && mkdir /data && chown sirms:sirms /data
+#8 CACHED
+
+#9 [5/7] COPY config.py run.py ./
+#9 CACHED
+
+#10 [3/7] COPY requirements.txt ./
+#10 CACHED
+
+#11 [7/7] COPY database ./database
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers done
+#12 exporting manifest sha256:5db5985ae3a7a58ca437d1f6b5d72e7d5b5e76a2f14edd2b5fa4ae0170470a2b done
+#12 exporting config sha256:51228f4ceceb41db9e95933e57e2267697871bec0dc7c8b9b8ba1c7801ab1f0b done
+#12 exporting attestation manifest sha256:299f5f10ea3eb4e015106b62ed9d19c4998f56f39d7d8e0b1cd062b27e17dd58 0.0s done
+#12 exporting manifest list sha256:7b21705345e05e2a23d4fac75ce07b86b53fccdb25f3b1700654ad16a91d67ae
+#12 exporting manifest list sha256:7b21705345e05e2a23d4fac75ce07b86b53fccdb25f3b1700654ad16a91d67ae 0.0s done
+#12 naming to docker.io/library/sirms-zeina-incidents:sprint2 done
+#12 unpacking to docker.io/library/sirms-zeina-incidents:sprint2 done
+#12 DONE 0.1s
+[exit code: 0]
+
+$ docker images --filter reference=sirms-zeina-*
+WARNING: This output is designed for human readability. For machine-readable output, please use --format.
+IMAGE                           ID             DISK USAGE   CONTENT SIZE   EXTRA
+sirms-zeina-assets:sprint2      93eb38b985ac        225MB         53.8MB        
+sirms-zeina-incidents:sprint2   7b21705345e0        225MB         53.8MB        
+sirms-zeina-users:sprint2       74a15edb5f0d        225MB         53.8MB        
+[exit code: 0]
+
+== No secret is stored in the image: environment and layers ==
+
+$ docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' sirms-zeina-users:sprint2
+PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+LANG=C.UTF-8
+GPG_KEY=7169605F62C751356D054A26A821E680E5FA6305
+PYTHON_VERSION=3.12.16
+PYTHON_SHA256=b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c
+PYTHONDONTWRITEBYTECODE=1
+PYTHONUNBUFFERED=1
+SIRMS_ENV=production
+SIRMS_SERVICES=users
+SIRMS_HOST=0.0.0.0
+SIRMS_PORT=5001
+SIRMS_DATABASE_URI=sqlite:////data/sirms.db
+
+[exit code: 0]
+
+$ docker history --no-trunc --format '{{.CreatedBy}}' sirms-zeina-users:sprint2 | grep -ci secret_key || true
+0
+[exit code: 0]

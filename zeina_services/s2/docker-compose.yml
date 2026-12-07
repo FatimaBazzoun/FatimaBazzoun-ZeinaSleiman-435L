@@ -1,0 +1,62 @@
+# Docker Compose - Services 6, 7 and 9 (Zeina Sleiman)
+#   cp .env.example .env        (then set JWT_SECRET_KEY)
+#   docker compose up -d --build
+#   docker compose exec sources python -m zeina_services.s2.seed     (first run only: demo data)
+#
+# "sources" runs the unchanged Sprint I application with every route. It gives the login
+# route and the source APIs that the reports service reads. The other three containers
+# serve one service each.
+name: sirms-zeina-s2
+
+x-common: &common
+  restart: unless-stopped
+  networks: [s2-net]
+  volumes:
+    - s2-data:/data             # SQLite file lives in a named volume, not in the container
+  environment: &common-env
+    JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the .env file}
+    S2_FAULT_INJECTION: ${S2_FAULT_INJECTION:-0}
+
+services:
+  sources:
+    <<: *common
+    image: sirms-zeina-reports:sprint2
+    environment:
+      <<: *common-env
+      S2_SERVICE: sources
+      S2_SEED_PASSWORD: ${S2_SEED_PASSWORD:-}
+    ports: ["5210:8000"]
+
+  reports:
+    <<: *common
+    image: sirms-zeina-reports:sprint2
+    build: {context: ../.., dockerfile: zeina_services/s2/reports/Dockerfile}
+    environment:
+      <<: *common-env
+      REPORT_SOURCE_BASE_URL: http://sources:8000/Fatima-Bazzoun-Zeina
+    ports: ["5206:8000"]
+    depends_on:
+      sources: {condition: service_healthy}
+
+  vulnerabilities:
+    <<: *common
+    image: sirms-zeina-vulnerabilities:sprint2
+    build: {context: ../.., dockerfile: zeina_services/s2/vulnerabilities/Dockerfile}
+    ports: ["5207:8000"]
+    depends_on:
+      sources: {condition: service_healthy}
+
+  playbooks:
+    <<: *common
+    image: sirms-zeina-playbooks:sprint2
+    build: {context: ../.., dockerfile: zeina_services/s2/playbooks/Dockerfile}
+    ports: ["5209:8000"]
+    depends_on:
+      sources: {condition: service_healthy}
+
+volumes:
+  s2-data:
+
+networks:
+  s2-net:
+    driver: bridge

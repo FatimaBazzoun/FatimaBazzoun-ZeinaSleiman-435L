@@ -1,0 +1,18 @@
+{
+  "service": "reports",
+  "label": "after",
+  "workload": "10 x GET /reports/summary; sources in a second process with 300 assets, 600 incidents, 400 threats, 1,000 log rows",
+  "optimization": "one shared URL opener and the five sources read at the same time (before: new opener for each call, one source after the other)",
+  "wall_seconds_median_of_5": 2.1004,
+  "wall_seconds_runs": [
+    3.0438,
+    2.0169,
+    2.1004,
+    2.0512,
+    2.6059
+  ],
+  "cprofile_total_seconds": 3.4847,
+  "sql_statements": 20,
+  "memory_baseline_mib": 86.6,
+  "memory_peak_mib": 86.98
+}

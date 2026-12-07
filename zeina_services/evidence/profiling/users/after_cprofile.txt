@@ -1,0 +1,29 @@
+Service: users | Run: after | Student: Zeina Sleiman
+Workload: 200 x GET /users/<username> with 20,000 users in the table (seed 435)
+Environment: Python 3.14.2, Windows 11, AMD64, SQLite file database, Flask test client
+
+Tool: cProfile, sorted by total time, top 15 functions
+
+         518515 function calls (516715 primitive calls) in 1.301 seconds
+
+   Ordered by: internal time
+   List reduced from 681 to 15 due to restriction <15>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      400    0.143    0.000    0.143    0.000 {method 'execute' of 'sqlite3.Cursor' objects}
+      400    0.029    0.000    0.045    0.000 cache_key.py:209(_generate_cache_key)
+    49200    0.025    0.000    0.031    0.000 {built-in method builtins.isinstance}
+     1800    0.020    0.000    0.056    0.000 coercions.py:323(expect)
+      400    0.018    0.000    0.038    0.000 loading.py:821(_instance_processor)
+      600    0.015    0.000    0.041    0.000 api_jws.py:326(_decode_base64url_segment)
+    18200    0.014    0.000    0.017    0.000 {method 'get' of 'dict' objects}
+      400    0.014    0.000    0.069    0.000 loading.py:82(instances)
+     1200    0.013    0.000    0.016    0.000 langhelpers.py:1452(__get__)
+      400    0.012    0.000    0.190    0.000 base.py:1872(_exec_single_context)
+    10600    0.011    0.000    0.014    0.000 {built-in method builtins.getattr}
+    43200    0.011    0.000    0.011    0.000 api_jws.py:341(<genexpr>)
+      400    0.010    0.000    0.010    0.000 {method 'fetchall' of 'sqlite3.Cursor' objects}
+      400    0.010    0.000    0.021    0.000 default.py:1564(_init_compiled)
+      400    0.009    0.000    0.469    0.001 session.py:2283(_execute_internal)
+
+

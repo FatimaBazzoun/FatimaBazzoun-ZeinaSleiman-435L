@@ -1,0 +1,8 @@
+Service: incidents | Student: Zeina Sleiman
+Workload: 20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets
+
+Measurement                             Before       After      Change
+Wall time, median of 5 runs (s)         6.3541      2.9974      -52.8%
+cProfile total time (s)                 9.8611        4.83      -51.0%
+SQL statements per workload              20020          40      -99.8%
+Peak process memory (MiB)                88.42        89.0       +0.7%

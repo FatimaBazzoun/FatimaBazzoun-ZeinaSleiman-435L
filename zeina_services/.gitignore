@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+instance/
+*.db
+.env
+# Sprint II
+!test_*.py
+target/
+.coverage
+htmlcov/
+*.prof
+*.lprof

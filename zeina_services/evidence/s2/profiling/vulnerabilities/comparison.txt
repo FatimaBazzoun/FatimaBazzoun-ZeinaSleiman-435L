@@ -1,0 +1,9 @@
+Service: vulnerabilities | Student: Zeina Sleiman
+Workload: 300 x GET /vulnerabilities/search?severity=..&status=.. with 60,000 rows (97% Closed)
+Optimization: indexes (severity, status) and (status) on the vulnerability table (before: no such index)
+
+Measurement                             Before       After      Change
+Wall time, median of 5 runs (s)         5.3137      1.3037      -75.5%
+cProfile total time (s)                 6.7342      2.2912      -66.0%
+SQL statements per workload                900         900       +0.0%
+Peak process memory (MiB)                86.13       86.22       +0.1%

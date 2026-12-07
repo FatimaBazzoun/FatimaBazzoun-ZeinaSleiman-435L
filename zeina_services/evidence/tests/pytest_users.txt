@@ -1,0 +1,59 @@
+$ python -m pytest tests/test_users.py -v
+============================= test session starts =============================
+platform win32 -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- C:\Desktop\435L\Sprint2\zeina_services\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: c:\Desktop\435L\Sprint2\zeina_services
+configfile: pytest.ini
+plugins: cov-7.1.0
+collecting ... collected 47 items
+
+tests/test_users.py::test_validate_email_accepts_valid_and_lowercases[a@b.co] PASSED [  2%]
+tests/test_users.py::test_validate_email_accepts_valid_and_lowercases[first.last+tag@mail.example.org] PASSED [  4%]
+tests/test_users.py::test_validate_email_rejects_invalid[plain] PASSED   [  6%]
+tests/test_users.py::test_validate_email_rejects_invalid[a@b] PASSED     [  8%]
+tests/test_users.py::test_validate_email_rejects_invalid[@b.com] PASSED  [ 10%]
+tests/test_users.py::test_validate_email_rejects_invalid[a b@c.com] PASSED [ 12%]
+tests/test_users.py::test_validate_email_rejects_invalid[] PASSED        [ 14%]
+tests/test_users.py::test_validate_password_reports_each_missing_rule[Sh0rt-at least 8 characters] PASSED [ 17%]
+tests/test_users.py::test_validate_password_reports_each_missing_rule[alllowercase1-one uppercase letter] PASSED [ 19%]
+tests/test_users.py::test_validate_password_reports_each_missing_rule[ALLUPPERCASE1-one lowercase letter] PASSED [ 21%]
+tests/test_users.py::test_validate_password_reports_each_missing_rule[NoDigitsHere-one digit] PASSED [ 23%]
+tests/test_users.py::test_validate_password_boundary_of_eight_characters PASSED [ 25%]
+tests/test_users.py::test_validate_username_rejects_bad_names[ab] PASSED [ 27%]
+tests/test_users.py::test_validate_username_rejects_bad_names[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx] PASSED [ 29%]
+tests/test_users.py::test_validate_username_rejects_bad_names[has space] PASSED [ 31%]
+tests/test_users.py::test_validate_username_rejects_bad_names[semi;colon] PASSED [ 34%]
+tests/test_users.py::test_validate_username_boundaries PASSED            [ 36%]
+tests/test_users.py::test_require_fields_lists_all_missing_fields PASSED [ 38%]
+tests/test_users.py::test_clean_string_and_choice_rules PASSED           [ 40%]
+tests/test_users.py::test_password_is_stored_as_bcrypt_hash PASSED       [ 42%]
+tests/test_users.py::test_register_success_returns_201_without_password PASSED [ 44%]
+tests/test_users.py::test_register_rejects_invalid_or_duplicate[change0-400] PASSED [ 46%]
+tests/test_users.py::test_register_rejects_invalid_or_duplicate[change1-400] PASSED [ 48%]
+tests/test_users.py::test_register_rejects_invalid_or_duplicate[change2-400] PASSED [ 51%]
+tests/test_users.py::test_register_rejects_invalid_or_duplicate[change3-409] PASSED [ 53%]
+tests/test_users.py::test_register_rejects_invalid_or_duplicate[change4-409] PASSED [ 55%]
+tests/test_users.py::test_register_missing_fields_and_bad_bodies_return_400 PASSED [ 57%]
+tests/test_users.py::test_privileged_role_needs_admin PASSED             [ 59%]
+tests/test_users.py::test_login_success_by_username_and_email PASSED     [ 61%]
+tests/test_users.py::test_login_failures_use_correct_codes_and_are_audited PASSED [ 63%]
+tests/test_users.py::test_missing_bad_and_expired_tokens_return_401 PASSED [ 65%]
+tests/test_users.py::test_current_user_raises_for_deleted_and_suspended_accounts PASSED [ 68%]
+tests/test_users.py::test_list_users_role_rules PASSED                   [ 70%]
+tests/test_users.py::test_get_user_by_username_rules PASSED              [ 72%]
+tests/test_users.py::test_username_lookup_uses_expression_index PASSED   [ 74%]
+tests/test_users.py::test_update_user_rules PASSED                       [ 76%]
+tests/test_users.py::test_delete_user_rules PASSED                       [ 78%]
+tests/test_users.py::test_production_refuses_to_start_without_key PASSED [ 80%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ0] PASSED [ 82%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ1] PASSED [ 85%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ2] PASSED [ 87%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ3] PASSED [ 89%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ4] PASSED [ 91%]
+tests/test_users.py::test_unsafe_configuration_is_rejected[environ5] PASSED [ 93%]
+tests/test_users.py::test_development_key_is_random_and_summary_hides_secrets PASSED [ 95%]
+tests/test_users.py::test_env_file_is_loaded_but_real_environment_wins PASSED [ 97%]
+tests/test_users.py::test_key_rotation_keeps_old_tokens_valid_until_previous_key_is_removed PASSED [100%]
+
+============================= 47 passed in 3.05s ==============================
+[exit code: 0]

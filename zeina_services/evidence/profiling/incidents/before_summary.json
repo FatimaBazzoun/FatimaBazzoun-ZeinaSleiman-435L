@@ -1,0 +1,17 @@
+{
+  "service": "incidents",
+  "label": "before",
+  "workload": "20 x GET /incidents with 2,000 incidents, 500 reporters, 500 assets",
+  "wall_seconds_median_of_5": 6.3541,
+  "wall_seconds_runs": [
+    6.8214,
+    6.2635,
+    6.3541,
+    6.3145,
+    6.3625
+  ],
+  "cprofile_total_seconds": 9.8611,
+  "sql_statements": 20020,
+  "memory_baseline_mib": 83.34,
+  "memory_peak_mib": 88.42
+}

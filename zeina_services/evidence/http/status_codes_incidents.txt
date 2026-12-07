@@ -1,0 +1,68 @@
+Service 3 - Incident Management - HTTP status codes (Zeina Sleiman)
+
+### 201 Created - report an incident
+$ curl -X POST http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"title\":\"Lost\ badge\"\,\"description\":\"Access\ badge\ lost\ in\ the\ parking.\"\,\"category\":\"Other\"\,\"severity\":\"Low\"\,\"affected_asset\":5\} 
+{"incident":{"asset_id":5,"asset_name":"Marketing Laptop","assigned_analyst_id":null,"assigned_analyst_username":null,"category":"Other","creation_date":"2026-12-06T16:18:41.921482","description":"Access badge lost in the parking.","incident_id":7,"reporter_id":4,"reporter_username":"user1","resolution_date":null,"severity":"Low","status":"Open","title":"Lost badge"},"message":"Incident created successfully","status":"success"}
+
+[HTTP 201]
+
+### 400 Bad Request - invalid severity
+$ curl -X POST http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"title\":\"T\"\,\"description\":\"D\"\,\"category\":\"Other\"\,\"severity\":\"Urgent\"\,\"affected_asset\":1\} 
+{"details":{"allowed_values":["Low","Medium","High","Critical"],"received":"Urgent"},"message":"Invalid value for 'severity'","status":"error"}
+
+[HTTP 400]
+
+### 400 Bad Request - lifecycle step skipped (Open -> Closed)
+$ curl -X PUT http://127.0.0.1:5203/incidents/1/status -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"status\":\"Closed\"\} 
+{"details":{"allowed_next_status":"Under Investigation","current_status":"Open","lifecycle":"Open -> Under Investigation -> Mitigated -> Resolved -> Closed","requested_status":"Closed"},"message":"Invalid status transition","status":"error"}
+
+[HTTP 400]
+
+### 401 Unauthorized - no token
+$ curl http://127.0.0.1:5203/incidents 
+{"message":"Missing authentication token. Send 'Authorization: Bearer <token>'","status":"error"}
+
+[HTTP 401]
+
+### 403 Forbidden - Regular User lists all incidents
+$ curl http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> 
+{"message":"User does not have permission to perform this operation","status":"error"}
+
+[HTTP 403]
+
+### 403 Forbidden - analyst updates an incident that is not assigned to them
+$ curl -X PUT http://127.0.0.1:5203/incidents/1/status -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"status\":\"Under\ Investigation\"\} 
+{"message":"You can only update incidents assigned to you","status":"error"}
+
+[HTTP 403]
+
+### 404 Not Found - incident does not exist
+$ curl http://127.0.0.1:5203/incidents/9999 -H Authorization:\ Bearer\ <token> 
+{"details":{"incident_id":9999},"message":"Incident not found","status":"error"}
+
+[HTTP 404]
+
+### 404 Not Found - affected asset does not exist
+$ curl -X POST http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> -H Content-Type:\ application/json -d \{\"title\":\"T\"\,\"description\":\"D\"\,\"category\":\"Other\"\,\"severity\":\"Low\"\,\"affected_asset\":9999\} 
+{"details":{"affected_asset":9999},"message":"Affected asset not found","status":"error"}
+
+[HTTP 404]
+
+### 500 Internal Server Error - unexpected failure (fault injection)
+$ curl http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ internal 
+{"details":{"reference":"bdeaaea03e63"},"message":"Internal server error","status":"error"}
+
+[HTTP 500]
+
+### 503 Service Unavailable - database not available (fault injection)
+$ curl -i http://127.0.0.1:5203/incidents -H Authorization:\ Bearer\ <token> -H X-Simulate-Fault:\ unavailable 
+HTTP/1.1 503 SERVICE UNAVAILABLE
+Content-Length: 117
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 16:18:42 GMT
+Retry-After: 30
+Server: waitress
+
+{"details":{"dependency":"database"},"message":"Service temporarily unavailable. Try again later.","status":"error"}
+
+[HTTP 503]
